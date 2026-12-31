@@ -1,15 +1,15 @@
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import pluginReact from "eslint-plugin-react";
+import eslintReact from "@eslint-react/eslint-plugin";
 
 export default [
   {
-    ignores: ["**/*.css", "build/**", "dist/**"], // CSS linting should be handled by stylelint, exclude build folders
+    ignores: ["**/*.css", "build/**", "dist/**", "playwright-report/**", "test-results/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  pluginReact.configs.flat.recommended,
+  eslintReact.configs.recommended,
   {
     files: ["**/*.{js,mjs,cjs,jsx}"],
     languageOptions: {
@@ -20,15 +20,6 @@ export default [
         ...globals.es2021,
         ...globals.node,
       },
-    },
-    settings: {
-      react: {
-        version: "detect",
-      },
-    },
-    rules: {
-      "react/react-in-jsx-scope": "off",
-      "react/prop-types": "off",
     },
   },
   {

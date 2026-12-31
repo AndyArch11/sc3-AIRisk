@@ -3,12 +3,6 @@ import "./AIRisk.css";
 
 const AIRiskTable = ({
   entries,
-  setEntries,
-  initialForm,
-  setForm,
-  setEditIndex,
-  setSubmitted,
-  setFieldsOpen,
   handleAddNewProcess,
   handleStartNew,
   moveRowUp,
@@ -83,7 +77,7 @@ const AIRiskTable = ({
             <table className="air-risk-table">
               <thead>
                 <tr>
-                  <th colSpan={17} className="air-th-group-risk-details">AI Risk Details</th>
+                  <th colSpan={19} className="air-th-group-risk-details">AI Risk Details</th>
                   <th colSpan={10} className="air-th-group-ai-assessment">AI Assessment Required?</th>
                   <th colSpan={10} className="air-th-group-human-rights">Human Rights Impact Assessment Required?</th>
                   <th colSpan={12} className="air-th-group-community-benefits">Community / Organisational Benefits</th>
@@ -99,6 +93,7 @@ const AIRiskTable = ({
                 <tr>
                   <th className="air-th-risk-details">Project / System Name</th>
                   <th className="air-th-risk-details">Project / System Description</th>
+                  <th className="air-th-risk-details">Business Unit</th>
                   <th className="air-th-risk-details">Business Goals</th>
                   <th className="air-th-risk-details">Problem / Challenge</th>
                   <th className="air-th-risk-details">System Goals</th>
@@ -107,12 +102,13 @@ const AIRiskTable = ({
                   <th className="air-th-risk-details">Project Sponsor</th>
                   <th className="air-th-risk-details">Executive Sponsor</th>
                   <th className="air-th-risk-details">Project Owner</th>
+                  <th className="air-th-risk-details">Risk Owner</th>
                   <th className="air-th-risk-details">Technical System Owner</th>
                   <th className="air-th-risk-details">Data Governance Owner</th>
                   <th className="air-th-risk-details">Project Phase</th>
-                  <th className="air-th-risk-details">Assessed By</th>
+                  <th className="air-th-risk-details">Assessor</th>
                   <th className="air-th-risk-details">Contributors</th>
-                  <th className="air-th-risk-details">Assessment Date</th>
+                  <th className="air-th-risk-details">Assessed Date</th>
                   <th className="air-th-risk-details">Next Review Date</th>
                   <th className="air-th-ai-assessment">Buying AI</th>
                   <th className="air-th-ai-assessment">Embedding AI</th>
@@ -328,7 +324,7 @@ const AIRiskTable = ({
               </thead>
               <tbody>
                 {entries.map((entry, index) => (
-                  <tr key={index}
+                  <tr key={entry.rowId}
                     draggable
                     onDragStart={(e) => handleDragStart(e, index)}
                     onDragOver={(e) => handleDragOver(e, index)}
@@ -350,6 +346,7 @@ const AIRiskTable = ({
                     {/* AI Risk Details */}
                     <td className="air-td-risk-details">{entry.projectName || ''}</td>
                     <td className="air-td-risk-details">{entry.projectDescription || ''}</td>
+                    <td className="air-td-risk-details">{entry.businessUnit || ''}</td>
                     <td className="air-td-risk-details">{entry.businessGoals || ''}</td>
                     <td className="air-td-risk-details">{entry.problemChallenge || ''}</td>
                     <td className="air-td-risk-details">{entry.systemGoals || ''}</td>
@@ -358,6 +355,7 @@ const AIRiskTable = ({
                     <td className="air-td-risk-details">{entry.projectSponsor || ''}</td>
                     <td className="air-td-risk-details">{entry.executiveSponsor || ''}</td>
                     <td className="air-td-risk-details">{entry.projectOwner || ''}</td>
+                    <td className="air-td-risk-details">{entry.riskOwner || ''}</td>
                     <td className="air-td-risk-details">{entry.technicalSystemOwner || ''}</td>
                     <td className="air-td-risk-details">{entry.dataGovernanceOwner || ''}</td>
                     <td className="air-td-risk-details">{entry.projectPhase || ''}</td>

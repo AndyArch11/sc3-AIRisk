@@ -1,13 +1,15 @@
-import React, { useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import "./AIRisk.css"
 import AIRiskIntro from "./AIRiskIntro";
 import AIRiskInputForm from "./AIRiskInputForm";
 import AIRiskTable from "./AIRiskTable";
 import AIRiskReport from "./AIRiskReport";
+import { communityRiskRatingFields, isLegacyAmbiguousAnswer, isNotApplicable } from "./assessmentStatus";
+import { createAssessmentBackup, parseAssessmentBackup } from "./assessmentBackup";
 
-const VERSION = "v0.2.0"; // Update as needed
+const VERSION = "v0.3.0"; // Update as needed
 
-// ========== CENTRALIZED RISK LEVEL MAPPING UTILITY ==========
+// ========== CENTRALISED RISK LEVEL MAPPING UTILITY ==========
 export const RiskLevelUtils = {
   // Standard risk levels with both underscore and hyphen variants
   standardRiskLevels: {
@@ -108,7 +110,7 @@ export const RiskLevelUtils = {
       'yes-high': 6,          // Very High Risk - High/Very High residual risk
       'yes-mid': 4,           // Mid-range Risk - Mid-range residual risk
       'no-low': 3,            // Low Risk - Low residual risk
-      'no-very-low': 2        // Very Low Risk - Very low/N/A residual risk
+      'no-very-low-confirmed': 2 // Very Low Risk
     },
 
     // Community Benefits - BENEFIT LEVEL MAPPING (separate from risk assessment)
@@ -201,23 +203,50 @@ export const RiskLevelUtils = {
       return 0; // Don't count as risk assessment
     }
     
-    // Normalize value
-    const normalizedValue = value.toString().toLowerCase().trim();
+    // Normalise value
+    const normalisedValue = value.toString().toLowerCase().trim();
+
+    if (isLegacyAmbiguousAnswer(fieldName, normalisedValue) || normalisedValue === 'unknown') return 0;
+    if (isNotApplicable(fieldName, normalisedValue)) return 1;
+    if (communityRiskRatingFields.includes(fieldName)) {
+      return { existing: 3, unclear: 4, high: 5, 'very-high': 6 }[normalisedValue] || 0;
+    }
+
+    const fieldMappings = {
+      communityRisksNonAISystems: { no: 6, informally: 5, yes: 3 },
+      communityRisksInformationCompliance: { no: 6, unclear: 6, yes: 3 },
+      privacyByDesign: { 'yes-low': 3, partial: 5, 'no-or-unclear': 6 },
+      privacyImpactAssessment: { 'yes-low': 3, no: 6 },
+      privacyControlsSensitiveData: { low: 3, 'very-high': 6, unclear: 6 },
+      transparencyConsultation: { no: 6, partially: 5, 'authorised-use': 4, yes: 3 },
+      transparencyScopeGoals: { no: 6, yes: 3 },
+      transparencyRightToAppeal: { no: 6, yes: 3 },
+      transparencyClearExplanations: { no: 6, 'no-but-person-decision': 5, yes: 3 },
+      procurementControls: { yes: 3, no: 6, unclear: 6 },
+      procurementContractualClauses: { yes: 3, no: 6, unclear: 6 },
+      procurementSupplierQuestions: { yes: 6, no: 3, unclear: 6 },
+      procurementResidualRiskFactors: { yes: 5, no: 3, unclear: 5 },
+      procurementSystemRequirements: { yes: 3, no: 6, unclear: 6 },
+      procurementRiskTreatments: { yes: 3, no: 6, unclear: 6 },
+    };
+    if (fieldMappings[fieldName]?.[normalisedValue] !== undefined) {
+      return fieldMappings[fieldName][normalisedValue];
+    }
     
     // Check if this field has special mappings
     if (this.specialFieldMappings[fieldName]) {
-      const level = this.specialFieldMappings[fieldName][normalizedValue];
+      const level = this.specialFieldMappings[fieldName][normalisedValue];
       if (level !== undefined) return level;
     }
     
     // Check general special mappings (yes/no/unclear/partial)
-    if (this.specialFieldMappings.general[normalizedValue] !== undefined) {
-      return this.specialFieldMappings.general[normalizedValue];
+    if (this.specialFieldMappings.general[normalisedValue] !== undefined) {
+      return this.specialFieldMappings.general[normalisedValue];
     }
     
     // Check standard risk levels
-    if (this.standardRiskLevels[normalizedValue] !== undefined) {
-      return this.standardRiskLevels[normalizedValue];
+    if (this.standardRiskLevels[normalisedValue] !== undefined) {
+      return this.standardRiskLevels[normalisedValue];
     }
     
     // Default to 0 if no mapping found
@@ -233,16 +262,16 @@ export const RiskLevelUtils = {
       return '';
     }
     
-    // Normalize value
-    const normalizedValue = value.toString().toLowerCase().trim();
+    // Normalise value
+    const normalisedValue = value.toString().toLowerCase().trim().replaceAll('_', '-');
     
     // Check if this field has benefit mappings
     if (this.specialFieldMappings[fieldName]) {
-      const level = this.specialFieldMappings[fieldName][normalizedValue];
+      const level = this.specialFieldMappings[fieldName][normalisedValue];
       if (level !== undefined) return level;
     }
     
-    return normalizedValue;
+    return normalisedValue;
   },
 
   // Get display text for benefit level
@@ -382,7 +411,7 @@ export const RiskLevelUtils = {
         'transparencyAuditability',
         'transparencyConsultation',
         'transparencyScopeGoals',
-        'transparencyRightToAppeals',
+        'transparencyRightToAppeal',
         'transparencyClearExplanations',
         // Excluding Details fields
       ],
@@ -429,7 +458,7 @@ export const RiskLevelUtils = {
         'procurementControls',
         'procurementContractualClauses',
         'procurementSupplierQuestions',
-        'procurementResidualRisks',
+        'procurementResidualRiskFactors',
         'procurementSystemRequirements',
         'procurementRiskTreatments'
         // Excluding Details fields
@@ -608,6 +637,7 @@ const initialForm = {
   projectDescription: "",
   
   // AI Risk Details (Extended fields)
+  businessUnit: "",
   businessGoals: "",
   problemChallenge: "",
   systemGoals: "",
@@ -616,12 +646,13 @@ const initialForm = {
   projectSponsor: "",
   executiveSponsor: "",
   projectOwner: "",
+  riskOwner: "",
   technicalSystemOwner: "",
   dataGovernanceOwner: "",
   projectPhase: "",
   assessedBy: "",
   contributors: "",
-  assessmentDate: getToday(),
+  assessmentDate: "",
   nextReviewDate: "",
   
   // AI Assessment Required
@@ -857,17 +888,87 @@ const initialForm = {
   procurementRiskTreatmentsDetails: ""
 };
 
+const createInitialForm = () => {
+  const today = getToday();
+  return { ...initialForm, assessmentDate: today, assessedDate: today };
+};
+
 const AIRiskForm = () => {
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(createInitialForm);
   const [entries, setEntries] = useState([]);
-  const [submitted, setSubmitted] = useState(false);
   const [editIndex, setEditIndex] = useState(null);
   const [fieldsOpen, setFieldsOpen] = useState(entries.length === 0);
-  const [riskData, setRiskData] = useState(null);
   const [resetTrigger, setResetTrigger] = useState(0); // Add reset trigger
   const [hoveredRowIndex, setHoveredRowIndex] = useState(null);
+  const [backupMessage, setBackupMessage] = useState(null);
+  const [restoredViewMode, setRestoredViewMode] = useState(null);
+  const nextEntryIdRef = useRef(0);
+  const draftRef = useRef(null);
+  const importFileRef = useRef(null);
+
+  const handleExportJson = () => {
+    if (!window.confirm('The JSON backup may contain sensitive information and is saved as unencrypted plain text. Store it securely. Continue?')) return;
+    let url;
+    let link;
+    try {
+      const { selectedValues, viewMode, isOpen } = draftRef.current.getSnapshot();
+      const content = createAssessmentBackup(entries, {
+        form: { ...form, ...selectedValues },
+        editIndex,
+        viewMode,
+        isOpen,
+      });
+      url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+      link = document.createElement('a');
+      link.href = url;
+      link.download = `SC3_AI_Risk_Assessment_${getToday()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      setBackupMessage({ type: 'status', text: 'JSON backup downloaded. Store it securely.' });
+    } catch (error) {
+      console.error('Failed to export JSON backup:', error);
+      setBackupMessage({ type: 'alert', text: 'Could not export the JSON backup. Please try again.' });
+    } finally {
+      if (link?.parentNode) link.remove();
+      if (url) URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleImportJson = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    let backup;
+    try {
+      backup = parseAssessmentBackup(await file.text());
+    } catch (error) {
+      console.error('Failed to import JSON backup:', error);
+      setBackupMessage({ type: 'alert', text: error.message || 'Could not read the JSON backup.' });
+      return;
+    }
+    if (!window.confirm('Importing this backup will replace all current assessments and the current draft. Continue?')) return;
+
+    const restoredEntries = backup.entries.map((entry, rowId) => ({ ...initialForm, ...entry, rowId }));
+    const restoredForm = { ...initialForm, ...backup.draft.form };
+    if (backup.draft.editIndex !== null) {
+      restoredForm.rowId = restoredEntries[backup.draft.editIndex].rowId;
+    }
+    setEntries(restoredEntries);
+    nextEntryIdRef.current = restoredEntries.length;
+    setForm(restoredForm);
+    setEditIndex(backup.draft.editIndex);
+    setFieldsOpen(backup.draft.isOpen);
+    setRestoredViewMode({ resetTrigger: resetTrigger + 1, mode: backup.draft.viewMode });
+    setResetTrigger(prev => prev + 1);
+    setHoveredRowIndex(null);
+    setDraggedEntryIndex(null);
+    setDropTargetIndex(null);
+    setSelectedEntryIndex(null);
+    setBackupMessage({ type: 'status', text: `Imported ${restoredEntries.length} assessment(s) and the draft.` });
+  };
   
-  // Performance optimization: use useCallback to prevent unnecessary re-renders
+  // Performance optimisation: use useCallback to prevent unnecessary re-renders
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
     
@@ -878,19 +979,14 @@ const AIRiskForm = () => {
     }));
   }, []);
 
-  // Edge browser detection for performance warning
-  const isEdge = navigator.userAgent.includes('Edge') || navigator.userAgent.includes('Edg/');
-
   const handleSubmit = (selectedValues) => {
     // Merge selectedValues into the form
     const completeFormData = {
       ...form,
       ...selectedValues,
-      assessedDate: getToday()
+      assessedDate: getToday(),
+      rowId: editIndex !== null ? entries[editIndex].rowId : nextEntryIdRef.current++
     };
-    
-    // Store the complete form data
-    setRiskData(completeFormData);
     
     if (editIndex !== null) {
       // Editing existing entry
@@ -899,18 +995,13 @@ const AIRiskForm = () => {
       );
       setEntries(updatedEntries);
       setEditIndex(null);
-      setSubmitted(true);
       setFieldsOpen(false);
       setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues after editing
     } else {
       // Adding new entry
       setEntries([...entries, completeFormData]);
-      setForm({
-        ...initialForm,
-        assessedDate: getToday()
-      });
+      setForm(createInitialForm());
       setFieldsOpen(false);
-      setSubmitted(true);
       setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues after submission
     }
     
@@ -924,8 +1015,7 @@ const AIRiskForm = () => {
   };
 
   const handleBack = () => {
-    setSubmitted(false);
-    setForm(initialForm);
+    setForm(createInitialForm());
     setEditIndex(null);
     setFieldsOpen(false); // Close form fields when canceling
     setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues
@@ -933,12 +1023,8 @@ const AIRiskForm = () => {
 
   // Handler for Add New Process button - resets form and selectedValues
   const handleAddNewProcess = () => {
-    setForm({
-      ...initialForm,
-      assessedDate: getToday()
-    });
+    setForm(createInitialForm());
     setEditIndex(null);
-    setSubmitted(false);
     setFieldsOpen(true);
     setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues
     
@@ -959,12 +1045,8 @@ const AIRiskForm = () => {
       )
     ) {
       setEntries([]);
-      setForm({
-        ...initialForm,
-        assessedDate: getToday()
-      });
+      setForm(createInitialForm());
       setEditIndex(null);
-      setSubmitted(false);
       setFieldsOpen(true);
       setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues
       
@@ -1009,8 +1091,7 @@ const AIRiskForm = () => {
     // Always reset the form to initial state when any record is deleted
     // to prevent stale data from remaining in the form
     setEditIndex(null);
-    setForm(initialForm);
-    setSubmitted(false);
+    setForm(createInitialForm());
     setFieldsOpen(false); // Also collapse the form fields
     setResetTrigger(prev => prev + 1); // Trigger reset of selectedValues
   };
@@ -1023,26 +1104,20 @@ const AIRiskForm = () => {
       );
       setEntries(updatedEntries);
       setEditIndex(null);
-      setSubmitted(true);
       setFieldsOpen(false); // Collapse form fields after save
     } else {
       // If clicking on a different row, load it for editing
       setForm(entries[idx]);
       setEditIndex(idx);
-      setSubmitted(false);
       setFieldsOpen(true); // Expand the BIA Form Fields when a row is clicked
     }
   };
 
     // Drag and drop state for reordering risks
   const [draggedEntryIndex, setDraggedEntryIndex] = useState(null);
-  const [dragOverIndex, setDragOverIndex] = useState(null);
   const [dropTargetIndex, setDropTargetIndex] = useState(null);
 
   const [selectedEntryIndex, setSelectedEntryIndex] = useState(null);
-
-  const updatedEntries = [...entries];
-  const draggedEntry= updatedEntries[draggedEntryIndex];
 
   // Drag and drop handlers for reordering processes
   const handleMoveProcess = (fromIndex, toIndex) => {
@@ -1069,106 +1144,35 @@ const AIRiskForm = () => {
     }
   };
     
-  const handleDragStart = (e, index) => {
-    setDraggedEntryIndex(index);
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/html", e.target.outerHTML);
-    e.target.style.opacity = "0.5";
-  };
-
-  const handleDragEnd = (e) => {
-    e.target.style.opacity = "1";
-    setDraggedEntryIndex(null);
-    setDragOverIndex(null);
-  };
-
-  const handleDragOver = (e, index) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    setDragOverIndex(index);
-  };
-
-  const handleDragLeave = () => {
-    setDragOverIndex(null);
-  };
-
-  const handleDrop = (e, dropIndex) => {
-    e.preventDefault();
-
-    if (draggedEntryIndex === null || draggedEntryIndex === dropIndex) {
-      return;
-    }
-
-    // Remove the dragged item
-    updatedEntries.splice(draggedEntryIndex, 1);
-
-    // Insert it at the new position
-    const insertIndex =
-      draggedEntryIndex < dropIndex ? dropIndex - 1 : dropIndex;
-    updatedEntries.splice(insertIndex, 0, draggedEntry);
-
-    setEntries(updatedEntries);
-
-    // Update selected entry index if needed
-    if (selectedEntryIndex === draggedEntryIndex) {
-      setSelectedEntryIndex(insertIndex);
-    } else if (selectedEntryIndex !== null) {
-      if (
-        draggedEntryIndex < selectedEntryIndex &&
-        insertIndex >= selectedEntryIndex
-      ) {
-        setSelectedEntryIndex(selectedEntryIndex - 1);
-      } else if (
-        draggedEntryIndex > selectedEntryIndex &&
-        insertIndex <= selectedEntryIndex
-      ) {
-        setSelectedEntryIndex(selectedEntryIndex + 1);
-      }
-    }
-
-    setDraggedEntryIndex(null);
-    setDragOverIndex(null);
-  };  
-
   return (
     <div className="air-main-container">
       <h2 className="air-main-heading">
         AI Risk Assessment Form
       </h2>
-      {isEdge && (
-        <div className="edge-performance-warning" style={{
-          backgroundColor: '#fff3cd',
-          border: '1px solid #ffeaa7',
-          borderRadius: '4px',
-          padding: '10px',
-          margin: '10px 0',
-          color: '#856404',
-          fontSize: '14px'
-        }}>
-          <strong>⚠️ Performance Notice:</strong> Microsoft Edge detected. You may experience slower input response times with this form. Consider using Firefox or Chrome for optimal performance.
-        </div>
-      )}
+      <div className="air-table-button-container">
+        <button type="button" className="air-btn air-btn-outline-secondary" title="Download assessments, defaults and the unfinished entry as a JSON backup." onClick={handleExportJson}>Export JSON Backup</button>
+        <button type="button" className="air-btn air-btn-outline-primary" title="Import a JSON backup, replacing the current work after confirmation." onClick={() => importFileRef.current.click()}>
+          Import JSON Backup
+        </button>
+        <input ref={importFileRef} type="file" accept=".json,application/json" hidden
+          aria-label="Import JSON backup file" onChange={handleImportJson} />
+      </div>
+      {backupMessage && <p role={backupMessage.type}>{backupMessage.text}</p>}
       <AIRiskIntro />
       <AIRiskInputForm 
-        entries={entries}
+        key={resetTrigger}
+        snapshotRef={draftRef}
+        initialViewMode={restoredViewMode?.resetTrigger === resetTrigger ? restoredViewMode.mode : 'basic'}
         form={form}
-        setForm={setForm}
         handleChange={handleChange}
         handleSubmit={handleSubmit}
         handleCancel={handleBack}
         editIndex={editIndex}
         fieldsOpen={fieldsOpen}
         setFieldsOpen={setFieldsOpen}
-        resetTrigger={resetTrigger}
       />
       <AIRiskTable 
         entries={entries}
-        setEntries={setEntries}
-        initialForm={initialForm}
-        setForm={setForm}
-        setEditIndex={setEditIndex}
-        setSubmitted={setSubmitted}
-        setFieldsOpen={setFieldsOpen}
         handleAddNewProcess={handleAddNewProcess}
         handleStartNew={handleStartNew}
         moveRowUp={moveRowUp}

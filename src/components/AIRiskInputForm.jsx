@@ -1,34 +1,11 @@
-import React, {useState, useEffect} from "react";
+import React, {useImperativeHandle, useRef, useState} from "react";
 import "./AIRisk.css";
 import { RiskLevelUtils } from "./AIRiskForm";
+import { getAnswerStatus, getAssessmentStatus, isLegacyAmbiguousAnswer, isNotApplicable } from "./assessmentStatus";
+import BackToTopButton from "./BackToTopButton";
 
-const AIRiskInputForm = ({
-    entries,
-    form,
-    setForm,
-    handleChange,
-    handleSubmit,
-    handleCancel,
-    editIndex = null,
-    fieldsOpen,
-    setFieldsOpen,
-    resetTrigger
-}) => {
-
-  const [viewMode, setViewMode] = useState('basic');
-  const [selectedValues, setSelectedValues] = useState({});
-
-  // Reset selectedValues and viewMode when resetTrigger changes (but not when editing)
-  useEffect(() => {
-    if (resetTrigger > 0 && editIndex === null) {
-      setSelectedValues({});
-      setViewMode('basic'); // Reset to basic view mode when adding new process
-    }
-  }, [resetTrigger, editIndex]);
-
-  // Populate selectedValues when editing an existing entry
-  useEffect(() => {
-    if (editIndex !== null && form) {
+const getInitialSelectedValues = (form) => {
+    if (form) {
       // List of all select field names that use selectedValues
       const selectFields = [
         // Basic Risk Assessment
@@ -94,20 +71,55 @@ const AIRiskInputForm = ({
         'procurementResidualRiskFactors', 'procurementSystemRequirements', 'procurementRiskTreatments'
       ];
 
-      // Initialize selectedValues from form data
+      // Initialise selectedValues from form data
       const formSelectedValues = {};
-      selectFields.forEach(field => {
+      new Set([...selectFields, ...Object.values(RiskLevelUtils.getSectionFields()).flat()]).forEach(field => {
         // Include all fields from form, even if empty string
         formSelectedValues[field] = form[field] || '';
       });
-      setSelectedValues(formSelectedValues);
-      
-      // Debug logging
-      console.log('Editing row:', editIndex);
-      console.log('Form data:', form);
-      console.log('Populated selectedValues:', formSelectedValues);
+      return formSelectedValues;
     }
-  }, [editIndex, form]);
+    return {};
+};
+
+const AIRiskInputFormFields = ({
+    form,
+    handleChange,
+    handleSubmit,
+    handleCancel,
+    editIndex = null,
+    fieldsOpen,
+    setFieldsOpen,
+    viewMode,
+    setViewMode,
+    snapshotRef
+}) => {
+  const [selectedValues, setSelectedValues] = useState(() => getInitialSelectedValues(form));
+  const detailsRef = useRef(null);
+  useImperativeHandle(snapshotRef, () => ({
+    getSnapshot: () => ({ selectedValues, viewMode, isOpen: detailsRef.current?.open ?? false }),
+  }), [selectedValues, viewMode]);
+  const assessmentValues = { ...form, ...selectedValues };
+  const assessmentFields = [...new Set(Object.values(RiskLevelUtils.getSectionFields()).flat())];
+  const assessmentStatus = getAssessmentStatus(assessmentValues, assessmentFields);
+  const needsAttention = assessmentFields.filter(field =>
+    ['ambiguous', 'unknown', 'na-missing-reason'].includes(getAnswerStatus(field, assessmentValues))
+  );
+  const answerStatusLabels = {
+    na: 'N/A',
+    'na-missing-reason': 'N/A - explanation needed',
+    unknown: 'Unclear or combined answer - review',
+    ambiguous: 'Previous combined answer - clarify',
+  };
+  const answerStatus = (field) => {
+    const label = answerStatusLabels[getAnswerStatus(field, assessmentValues)];
+    return label ? <span className="air-answer-status"> ({label})</span> : null;
+  };
+  const previousAnswerOption = (field) => (
+    isLegacyAmbiguousAnswer(field, selectedValues[field])
+      ? <option value={selectedValues[field]} disabled>Previous answer</option>
+      : null
+  );
 
   const handleSelectChange = (event) => {
     const { name, value } = event.target;
@@ -129,31 +141,6 @@ const AIRiskInputForm = ({
         element.scrollIntoView({ behavior: 'smooth' });
         }
     };  
-
-    // Back to Top Button Component
-    const [showBackToTop, setShowBackToTop] = useState(false);
-
-    useEffect(() => {
-        const onScroll = () => setShowBackToTop(window.scrollY > 200);
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
-
-    const BackToTopButton = () => {
-        if (!showBackToTop) return null;
-        return (
-        <button
-            type="button"
-            onClick={scrollToRiskAssessment}
-            className="air-back-to-top-button air-back-to-top-floating"
-            title="Back to top of Risk Assessment Input Form section"
-            aria-label="Back to top"
-        >
-            ↑
-        </button>
-        );
-    };
 
   const getGuidanceText = (fieldName, value) => {
     const guidanceMap = {
@@ -223,56 +210,56 @@ const AIRiskInputForm = ({
         'no': 'Very High Risk - Pause the project and review with the responsible officers on how to resolve. If your solution is operational - consult responsible officers for an appropriate equivalent action.'
       },
       privacyControlsSensitiveChildren: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveReligious: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveRacial: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitivePolitical: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveUnion: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveGender: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveCriminalRecord: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
         'very-high': 'Very High Risk'
       },
       privacyControlsSensitiveHealth: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
@@ -349,7 +336,7 @@ const AIRiskInputForm = ({
 
       // Fairness Controls - Sensitive Biometric Data
       privacyControlsSensitiveBiometric: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
@@ -358,7 +345,7 @@ const AIRiskInputForm = ({
 
       // Fairness Controls - Other Sensitive Data (first instance)
       privacyControlsSensitiveOtherData: {
-        'na': 'Very Low Risk or N/A',
+        'very-low': 'Very Low Risk',
         'low': 'Low Risk',
         'mid-range': 'Mid-range Risk',
         'high': 'High Risk',
@@ -413,7 +400,7 @@ const AIRiskInputForm = ({
         'yes-high': 'Very High Risk - Don\'t proceed without legal advice. If the pilot proceeds, pilot first with ongoing controls and monitoring. A formal review should be conducted after pilot phase. Conduct an independent risk audit, and your self-assessment needs to be reviewed by the company\'s AI Review Committee. If your solution is operational - consult responsible officers for an appropriate equivalent action.',
         'yes-mid': 'Mid-range Risk - Don\'t proceed without legal advice. If the project proceeds, pilot first with ongoing controls and monitoring, consider a review by the company\'s AI Review Committee and conduct an independent risk audit. If your solution is operational - consult responsible officers for an appropriate equivalent action.',
         'no-low': 'Low Risk - If the project proceeds, pilot first with ongoing controls and monitoring. If your solution is operational - consult responsible officers for an appropriate equivalent action.',
-        'no-very-low': 'Very Low Risk - Proceed with appropriate controls and monitoring.'
+        'no-very-low-confirmed': 'Very Low Risk - Proceed with appropriate controls and monitoring.'
       },
 
       // Procurement - Procurement Controls
@@ -467,6 +454,10 @@ const AIRiskInputForm = ({
       }
     };
     
+    if (isLegacyAmbiguousAnswer(fieldName, value)) return 'Previous combined answer requires clarification.';
+    if (isNotApplicable(fieldName, value)) return 'N/A - Explain why this question does not apply.';
+    if (value === 'unknown') return 'Unknown - Investigate and record the outcome before relying on this assessment.';
+    if (value === 'very-low' || value === 'no-very-low-confirmed') return 'Very Low Risk - Document your assessment and controls.';
     return guidanceMap[fieldName]?.[value] || '';
   };
 
@@ -484,7 +475,7 @@ const AIRiskInputForm = ({
       return 'air-inputform-guidance-row air-guidance-mid-range-risk';
     } else if (guidanceText.startsWith('Low Risk')) {
       return 'air-inputform-guidance-row air-guidance-low-risk';
-    } else if (guidanceText.startsWith('Very Low Risk') || guidanceText.startsWith('N/A')) {
+    } else if (guidanceText.startsWith('Very Low Risk')) {
       return 'air-inputform-guidance-row air-guidance-very-low-risk';
     }
     
@@ -516,10 +507,13 @@ const AIRiskInputForm = ({
       'communityBenefitsInnovation'
     ];
     
-    const maxLevel = RiskLevelUtils.getHighestRiskLevel(selectedValues, benefitsFields);
+    const levels = { 'very-low': 1, low: 2, 'mid-range': 3, high: 4, 'very-high': 5 };
+    const benefitLevels = benefitsFields.map(field => RiskLevelUtils.getBenefitLevel(field, selectedValues[field]));
+    const highest = benefitLevels.reduce((max, level) => (levels[level] || 0) > (levels[max] || 0) ? level : max, '');
+    const level = highest || (benefitLevels.every(value => value === 'na') ? 'na' : '');
     return {
-      text: RiskLevelUtils.getRiskLevelText(maxLevel),
-      cssClass: RiskLevelUtils.getRiskLevelClass(maxLevel)
+      text: RiskLevelUtils.getBenefitLevelText(level),
+      cssClass: level || 'not-set'
     };
   };
 
@@ -561,10 +555,9 @@ const AIRiskInputForm = ({
       }
     });
     
-    return {
-      text: RiskLevelUtils.getRiskLevelText(maxLevel),
-      cssClass: RiskLevelUtils.getRiskLevelClass(maxLevel)
-    };
+    return maxLevel === 1
+      ? { text: 'Not rated', cssClass: 'not-set' }
+      : { text: RiskLevelUtils.getRiskLevelText(maxLevel), cssClass: RiskLevelUtils.getRiskLevelClass(maxLevel) };
   };
 
   // Get highest risk rating in Community Risks fieldset
@@ -647,7 +640,7 @@ const AIRiskInputForm = ({
       }
     });
     
-    return reverseLevels[maxLevel];
+    return maxLevel === 1 ? { text: 'Not rated', cssClass: 'not-set' } : reverseLevels[maxLevel];
   };
 
   // Get highest risk rating in Fairness fieldset
@@ -694,10 +687,9 @@ const AIRiskInputForm = ({
       }
     });
 
-    return {
-      text: RiskLevelUtils.getRiskLevelText(maxLevel),
-      cssClass: RiskLevelUtils.getRiskLevelClass(maxLevel)
-    };
+    return maxLevel === 1
+      ? { text: 'Not rated', cssClass: 'not-set' }
+      : { text: RiskLevelUtils.getRiskLevelText(maxLevel), cssClass: RiskLevelUtils.getRiskLevelClass(maxLevel) };
   };
 
   // Function to get the blue circle indicator for benefits table cells
@@ -706,7 +698,6 @@ const AIRiskInputForm = ({
     if (!selectedValue) return { indicator: '', cellClass: '' };
     
     const confidenceMapping = {
-      'na': 'very_low_na',
       'very_low': 'very_low_na', 
       'low': 'low',
       'mid_range': 'mid_range',
@@ -787,7 +778,6 @@ const AIRiskInputForm = ({
     if (!selectedValue) return { indicator: '', cellClass: '' };
     
     const riskMapping = {
-      'na': 'very_low_na',
       'very_low': 'very_low_na', 
       'low': 'low',
       'mid_range': 'mid_range',
@@ -871,7 +861,6 @@ const AIRiskInputForm = ({
     if (!selectedValue) return { indicator: '', cellClass: '' };
     
     const riskMapping = {
-      'new': 'very_low_na', // N/A
       'existing': 'low', // Low Risk
       'unclear': 'mid_range', // Mid-range Risk
       'high': 'high', // High Risk
@@ -899,7 +888,6 @@ const AIRiskInputForm = ({
           case 'no': return 'very_high'; // Very High risk - not considering alternatives
           case 'informally': return 'high'; // High risk - informal consideration
           case 'yes': return 'low'; // Low risk - proper consideration
-          case 'na': return 'very_low_na'; // N/A
           default: return null;
         }
       }
@@ -957,16 +945,8 @@ const AIRiskInputForm = ({
 
   // Get fairness risk indicator for table
   const getFairnessIndicator = (fieldValue, riskLevel) => {
-    if (!fieldValue) {
+    if (!fieldValue || fieldValue === 'na' || fieldValue === 'not-applicable' || fieldValue === 'unknown') {
       return { indicator: '', cellClass: '' };
-    }
-    
-    // Handle N/A case
-    if (riskLevel === 'very_low_na' && (fieldValue === 'na' || fieldValue === '')) {
-      return { 
-        indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
-        cellClass: `air-risks-cell-very_low_na`
-      };
     }
     
     // Map special field values to standard risk levels
@@ -983,15 +963,17 @@ const AIRiskInputForm = ({
       mappedRiskLevel = 'low';
     }
     
-    // Normalize risk level names to match field values (convert underscores to hyphens)
-    let normalizedRiskLevel = riskLevel;
+    // Normalise risk level names to match field values (convert underscores to hyphens)
+    let normalisedRiskLevel = riskLevel;
     if (riskLevel === 'very_high') {
-      normalizedRiskLevel = 'very-high';
+      normalisedRiskLevel = 'very-high';
     } else if (riskLevel === 'mid_range') {
-      normalizedRiskLevel = 'mid-range';
+      normalisedRiskLevel = 'mid-range';
+    } else if (riskLevel === 'very_low_na') {
+      normalisedRiskLevel = 'very-low';
     }
     
-    if (mappedRiskLevel === normalizedRiskLevel) {
+    if (mappedRiskLevel === normalisedRiskLevel) {
       return { 
         indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
         cellClass: `air-risks-cell-${riskLevel}`
@@ -1011,8 +993,7 @@ const AIRiskInputForm = ({
                            'accountabilityDecisionHistory', 'accountabilityThirdParties'];
     
     if (standardFields.includes(fieldName)) {
-      // Handle N/A and very-low case
-      if (riskLevel === 'very_low_na' && (fieldValue === 'na' || fieldValue === 'very-low')) {
+      if (riskLevel === 'very_low_na' && fieldValue === 'very-low') {
         return { 
           indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
           cellClass: `air-risks-cell-very_low_na`
@@ -1022,15 +1003,15 @@ const AIRiskInputForm = ({
       // Map field values to risk levels
       let mappedRiskLevel = fieldValue;
       
-      // Normalize risk level names
-      let normalizedRiskLevel = riskLevel;
+      // Normalise risk level names
+      let normalisedRiskLevel = riskLevel;
       if (riskLevel === 'very_high') {
-        normalizedRiskLevel = 'very-high';
+        normalisedRiskLevel = 'very-high';
       } else if (riskLevel === 'mid_range') {
-        normalizedRiskLevel = 'mid-range';
+        normalisedRiskLevel = 'mid-range';
       }
       
-      if (mappedRiskLevel === normalizedRiskLevel) {
+      if (mappedRiskLevel === normalisedRiskLevel) {
         return { 
           indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
           cellClass: `air-risks-cell-${riskLevel}`
@@ -1040,7 +1021,7 @@ const AIRiskInputForm = ({
     
     // Handle responsible officer fields
     if (fieldName.startsWith('accountabilityResponsible')) {
-      if (riskLevel === 'very_low_na' && (fieldValue === 'na' || fieldValue === 'very-low')) {
+      if (riskLevel === 'very_low_na' && fieldValue === 'very-low') {
         return { 
           indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
           cellClass: `air-risks-cell-very_low_na`
@@ -1062,7 +1043,7 @@ const AIRiskInputForm = ({
     
     // Handle process fields (intervention and overconfidence)
     if (fieldName === 'accountabilityInterventionProcess' || fieldName === 'accountabilityOverconfidenceProcess') {
-      if (riskLevel === 'very_low_na' && (fieldValue === 'na' || fieldValue === 'very-low')) {
+      if (riskLevel === 'very_low_na' && fieldValue === 'very-low') {
         return { 
           indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
           cellClass: `air-risks-cell-very_low_na`
@@ -1138,15 +1119,15 @@ const AIRiskInputForm = ({
       }
     }
     
-    // Normalize risk level names
-    let normalizedRiskLevel = riskLevel;
+    // Normalise risk level names
+    let normalisedRiskLevel = riskLevel;
     if (riskLevel === 'very_high') {
-      normalizedRiskLevel = 'very-high';
+      normalisedRiskLevel = 'very-high';
     } else if (riskLevel === 'mid_range') {
-      normalizedRiskLevel = 'mid-range';
+      normalisedRiskLevel = 'mid-range';
     }
     
-    if (mappedRiskLevel === normalizedRiskLevel) {
+    if (mappedRiskLevel === normalisedRiskLevel) {
       return { 
         indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
         cellClass: `air-risks-cell-${riskLevel}`
@@ -1188,30 +1169,20 @@ const AIRiskInputForm = ({
       highestRisk = getAccountabilityHighestRisk();
     }
     
-    // Normalize risk level names for comparison
-    let normalizedRiskLevel = riskLevel;
+    // Normalise risk level names for comparison
+    let normalisedRiskLevel = riskLevel;
     if (riskLevel === 'very_high') {
-      normalizedRiskLevel = 'very-high';
+      normalisedRiskLevel = 'very-high';
     } else if (riskLevel === 'mid_range') {
-      normalizedRiskLevel = 'mid-range';
+      normalisedRiskLevel = 'mid-range';
     } else if (riskLevel === 'very_low_na') {
-      normalizedRiskLevel = 'very-low';
+      normalisedRiskLevel = 'very-low';
     }
     
     // Check if this risk level matches the highest risk for this category
-    let categoryRiskLevel = highestRisk.cssClass;
-    if (categoryRiskLevel === 'very-low' || categoryRiskLevel === 'na') {
-      categoryRiskLevel = 'very-low';
-    }
-    
-    // Handle "not-set" case - treat as very low/N/A
-    if (categoryRiskLevel === 'not-set' && riskLevel === 'very_low_na') {
-      categoryRiskLevel = 'very-low';
-      normalizedRiskLevel = 'very-low';
-    }
-    
-    if (categoryRiskLevel === normalizedRiskLevel || 
-        (riskLevel === 'very_low_na' && (categoryRiskLevel === 'very-low' || categoryRiskLevel === 'na' || categoryRiskLevel === 'not-set'))) {
+    const categoryRiskLevel = highestRisk.cssClass;
+
+    if (categoryRiskLevel === normalisedRiskLevel) {
       return { 
         indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
         cellClass: `air-risks-cell-${riskLevel}`
@@ -1219,6 +1190,24 @@ const AIRiskInputForm = ({
     }
     
     return { indicator: '', cellClass: '' };
+  };
+
+  const getOverallCategoryStatus = (category) => {
+    const sections = RiskLevelUtils.getSectionFields();
+    const fields = category === 'community'
+      ? [...sections['Community Harms'], ...sections['Community Risks']]
+      : sections[{
+          fairness: 'Fairness',
+          privacy: 'Privacy & Security',
+          transparency: 'Transparency',
+          accountability: 'Accountability',
+        }[category]];
+    const counts = getAssessmentStatus(assessmentValues, fields);
+    const review = counts.unknown + counts.ambiguous + counts['na-missing-reason'];
+    const rating = fields.some(field => RiskLevelUtils.getRiskLevel(field, assessmentValues[field]) >= 2)
+      ? 'Rated answers'
+      : 'No rated answers';
+    return `${rating}; ${counts.na + counts['na-missing-reason']} N/A; ${review} need review; ${counts.unanswered} unanswered`;
   };
 
   // Get highest risk rating in Transparency fieldset
@@ -1328,7 +1317,7 @@ const AIRiskInputForm = ({
       }
     });
 
-    return reverseLevels[maxLevel] || reverseLevels[0];
+    return maxLevel === 1 ? { text: 'Not rated', cssClass: 'not-set' } : reverseLevels[maxLevel] || reverseLevels[0];
   };
 
   // Check if there are any transparency field selections
@@ -1350,16 +1339,8 @@ const AIRiskInputForm = ({
 
   // Get transparency risk indicator for table
   const getTransparencyIndicator = (fieldValue, riskLevel) => {
-    if (!fieldValue) {
+    if (!fieldValue || fieldValue === 'na' || fieldValue === 'not-applicable' || fieldValue === 'unknown') {
       return { indicator: '', cellClass: '' };
-    }
-    
-    // Handle N/A case
-    if (riskLevel === 'very_low_na' && (fieldValue === 'na' || fieldValue === '')) {
-      return { 
-        indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
-        cellClass: `air-risks-cell-very_low_na`
-      };
     }
     
     // Map special field values to standard risk levels
@@ -1376,15 +1357,17 @@ const AIRiskInputForm = ({
       mappedRiskLevel = 'mid-range';
     }
     
-    // Normalize risk level names to match field values (convert underscores to hyphens)
-    let normalizedRiskLevel = riskLevel;
+    // Normalise risk level names to match field values (convert underscores to hyphens)
+    let normalisedRiskLevel = riskLevel;
     if (riskLevel === 'very_high') {
-      normalizedRiskLevel = 'very-high';
+      normalisedRiskLevel = 'very-high';
     } else if (riskLevel === 'mid_range') {
-      normalizedRiskLevel = 'mid-range';
+      normalisedRiskLevel = 'mid-range';
+    } else if (riskLevel === 'very_low_na') {
+      normalisedRiskLevel = 'very-low';
     }
     
-    if (mappedRiskLevel === normalizedRiskLevel) {
+    if (mappedRiskLevel === normalisedRiskLevel) {
       return { 
         indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
         cellClass: `air-risks-cell-${riskLevel}`
@@ -1470,7 +1453,7 @@ const AIRiskInputForm = ({
       }
     });
 
-    return reverseLevels[maxLevel] || reverseLevels[0];
+    return maxLevel === 1 ? { text: 'Not rated', cssClass: 'not-set' } : reverseLevels[maxLevel] || reverseLevels[0];
   };
 
   // Get highest risk rating in Procurement fieldset
@@ -1566,7 +1549,7 @@ const AIRiskInputForm = ({
       }
     });
 
-    return reverseLevels[maxLevel] || reverseLevels[0];
+    return maxLevel === 1 ? { text: 'Not rated', cssClass: 'not-set' } : reverseLevels[maxLevel] || reverseLevels[0];
   };
 
   // Get highest risk rating in Privacy and Security fieldset
@@ -1608,7 +1591,7 @@ const AIRiskInputForm = ({
       const value = selectedValues[field] || '';
       let level = 0;
 
-      if (field.startsWith('privacyControlsSensitive')) {
+      if (field.startsWith('privacyControlsSensitive') && field !== 'privacyControlsSensitiveData') {
         // Standard risk level mapping for sensitive data cohort size
         switch (value) {
           case 'very-high': level = 6;
@@ -1619,7 +1602,9 @@ const AIRiskInputForm = ({
             break;
           case 'low': level = 3;
             break;
-          case 'na': level = 1;
+          case 'not-applicable': level = 1;
+            break;
+          case 'very-low': level = 2;
             break;
           default: level = 0;
         }
@@ -1682,7 +1667,7 @@ const AIRiskInputForm = ({
       }
     });
 
-    return reverseLevels[maxLevel] || reverseLevels[0];
+    return maxLevel === 1 ? { text: 'Not rated', cssClass: 'not-set' } : reverseLevels[maxLevel] || reverseLevels[0];
   };
 
   // Check if Privacy and Security fieldset has any selections
@@ -1710,11 +1695,11 @@ const AIRiskInputForm = ({
 
   // Get Privacy and Security indicator for summary table
   const getPrivacyAndSecurityIndicator = (fieldValue, riskLevel) => {
-    if (!fieldValue) {
+    if (!fieldValue || fieldValue === 'na' || fieldValue === 'not-applicable' || fieldValue === 'unknown') {
       return { indicator: '', cellClass: '' };
     }
 
-    let mappedRiskLevel = '';
+    let mappedRiskLevel;
     
     // Handle field mapping based on the field value
     switch (fieldValue) {
@@ -1723,7 +1708,7 @@ const AIRiskInputForm = ({
       case 'mid-range': mappedRiskLevel = 'mid-range'; break;
       case 'midrange': mappedRiskLevel = 'mid-range'; break;
       case 'low': mappedRiskLevel = 'low'; break;
-      case 'na': mappedRiskLevel = 'very-low'; break;
+      case 'very-low': mappedRiskLevel = 'very-low'; break;
       case 'no': mappedRiskLevel = 'very-high'; break;
       case 'unclear': mappedRiskLevel = 'very-high'; break;
       // Privacy by Design specific mappings
@@ -1733,18 +1718,17 @@ const AIRiskInputForm = ({
       default: return { indicator: '', cellClass: '' };
     }
 
-    // Normalize risk level names
-    let normalizedRiskLevel = riskLevel;
+    // Normalise risk level names
+    let normalisedRiskLevel = riskLevel;
     if (riskLevel === 'very_high') {
-      normalizedRiskLevel = 'very-high';
+      normalisedRiskLevel = 'very-high';
     } else if (riskLevel === 'mid_range') {
-      normalizedRiskLevel = 'mid-range';
+      normalisedRiskLevel = 'mid-range';
     } else if (riskLevel === 'very_low_na') {
-      normalizedRiskLevel = 'very-low';
+      normalisedRiskLevel = 'very-low';
     }
 
-    if (mappedRiskLevel === normalizedRiskLevel || 
-        (riskLevel === 'very_low_na' && (mappedRiskLevel === 'very-low' || mappedRiskLevel === 'na'))) {
+    if (mappedRiskLevel === normalisedRiskLevel) {
       return { 
         indicator: <span style={{color: '#007bff', fontSize: '24px'}}>🔵</span>,
         cellClass: `air-risks-cell-${riskLevel}`
@@ -1756,7 +1740,7 @@ const AIRiskInputForm = ({
 
   return (    
     <form onSubmit={handleFormSubmit}>
-        <details className="air-inputform-details" open={fieldsOpen}>
+        <details ref={detailsRef} className="air-inputform-details" open={fieldsOpen}>
             <summary className="air-inputform-summary">
             ✏️ AI Risk Input Form
             </summary>
@@ -1806,6 +1790,22 @@ const AIRiskInputForm = ({
                 </div>
             </div>
 
+            <section aria-label="Assessment answer status">
+                <p>
+                    <strong>Assessment status:</strong> {assessmentStatus.unanswered} unanswered;{' '}
+                    {assessmentStatus.unknown} unknown or unclear; {assessmentStatus.ambiguous} combined answers to clarify;{' '}
+                    {assessmentStatus.na} N/A with explanation; {assessmentStatus['na-missing-reason']} N/A needing explanation.
+                    Unknown, unanswered and N/A are not low-risk ratings.
+                </p>
+                {needsAttention.length > 0 && (
+                    <ul>
+                        {needsAttention.map(field => (
+                            <li key={field}>{field.replace(/([a-z])([A-Z])/g, '$1 $2')}{answerStatus(field)}</li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+
             {/* Regular View - Full Form Content */}
             <table className="air-inputform-table">
                 <tbody>
@@ -1828,8 +1828,14 @@ const AIRiskInputForm = ({
                                                 <textarea name="projectDescription" value={form.projectDescription} onChange={handleChange} className="air-inputform-textarea" required></textarea>
                                             </td>
                                         </tr>
-                                        {viewMode === 'extended' && viewMode !== 'summary' && viewMode === 'minimal' && (
+                                        {viewMode === 'extended' && (
                                             <>
+                                            <tr>
+                                                <td className="air-inputform-field-cell-label"><label htmlFor="businessUnit" className="air-inputform-label">Business Unit:</label></td>
+                                                <td className="air-inputform-field-cell">
+                                                    <input id="businessUnit" type="text" name="businessUnit" value={form.businessUnit} onChange={handleChange} className="air-inputform-input" />
+                                                </td>
+                                            </tr>
                                             <tr>
                                                 <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Business Goals:</label></td>
                                                 <td className="air-inputform-field-cell">
@@ -1879,6 +1885,12 @@ const AIRiskInputForm = ({
                                                 </td>
                                             </tr>
                                             <tr>
+                                                <td className="air-inputform-field-cell-label"><label htmlFor="riskOwner" className="air-inputform-label">Risk Owner:</label></td>
+                                                <td className="air-inputform-field-cell">
+                                                    <input id="riskOwner" type="text" name="riskOwner" value={form.riskOwner} onChange={handleChange} className="air-inputform-input" placeholder="Name (role)" />
+                                                </td>
+                                            </tr>
+                                            <tr>
                                                 <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Technical System Owner:</label></td>
                                                 <td className="air-inputform-field-cell">
                                                     <input type="text" name="technicalSystemOwner" value={form.technicalSystemOwner} onChange={handleChange} className="air-inputform-input" placeholder="Name (role)" />
@@ -1904,9 +1916,9 @@ const AIRiskInputForm = ({
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Assessed By:</label></td>
+                                                <td className="air-inputform-field-cell-label"><label htmlFor="assessedBy" className="air-inputform-label">Assessor:</label></td>
                                                 <td className="air-inputform-field-cell">
-                                                    <input type="text" name="assessedBy" value={form.assessedBy} onChange={handleChange} className="air-inputform-input" placeholder="Name (role)" />
+                                                    <input id="assessedBy" type="text" name="assessedBy" value={form.assessedBy} onChange={handleChange} className="air-inputform-input" placeholder="Name (role)" />
                                                 </td>                                            
                                             </tr>
                                             <tr>
@@ -1916,9 +1928,9 @@ const AIRiskInputForm = ({
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Date of Assessment:</label></td>
+                                                <td className="air-inputform-field-cell-label"><label htmlFor="assessmentDate" className="air-inputform-label">Assessed Date:</label></td>
                                                 <td className="air-inputform-field-cell">
-                                                    <input type="date" name="assessmentDate" value={form.assessmentDate} onChange={handleChange} className="air-inputform-date" />
+                                                    <input id="assessmentDate" type="date" name="assessmentDate" value={form.assessmentDate} onChange={handleChange} className="air-inputform-date" />
                                                 </td>
                                             </tr>
                                             <tr title="Next date/milestone that will trigger the next review">
@@ -1948,7 +1960,7 @@ const AIRiskInputForm = ({
                                 <table className="air-inputform-field-table">
                                     <tbody>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Buy AI and use - Buying or using an off the shelf system.</span> Used without modifying the algorithm or any risk mitigation tools, nor adding domain-specific content. i.e. ChatGPT, or AI in Salesforce, SAP, etc.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Buy AI and use - Buying or using an off the shelf system.</span> Used without modifying the algorithm or any risk mitigation tools, nor adding domain-specific content. e.g. ChatGPT, or AI in Salesforce, SAP, etc.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="buyAI" className="air-inputform-select" value={selectedValues.buyAI || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -1958,7 +1970,7 @@ const AIRiskInputForm = ({
                                             </td>                                            
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Embed AI and/or co-train - Developing a product with embedded AI or purchasing an AI platform</span> and augmented training data with domain-specific content. i.e., integrating AI biometrics or developing a chatbot with augmented training.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Embed AI and/or co-train - Developing a product with embedded AI or purchasing an AI platform</span> and augmented training data with domain-specific content. e.g. integrating AI biometrics or developing a chatbot with augmented training.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="embedAI" className="air-inputform-select" value={selectedValues.embedAI || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -1968,7 +1980,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Develop AI and/or train - Developing an AI tool in-house.</span> Even if based on a standard platform, I am developing algorithms and supplying the training data. i.e. Developing anomaly detection or training LLM with domain-specific content.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Develop AI and/or train - Developing an AI tool in-house.</span> Even if based on a standard platform, I am developing algorithms and supplying the training data. e.g. Developing anomaly detection or training LLM with domain-specific content.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="developAI" className="air-inputform-select" value={selectedValues.developAI || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -1978,7 +1990,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Automating decisions - Developing a tool in-house that uses AI</span> and that automates at least one critical step in the decision-making process. i.e. AI powered hiring and recruitment.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Automating decisions - Developing a tool in-house that uses AI</span> and that automates at least one critical step in the decision-making process. e.g. AI powered hiring and recruitment.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="automatingDecisions" className="air-inputform-select" value={selectedValues.automatingDecisions || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2023,7 +2035,7 @@ const AIRiskInputForm = ({
                                         </tr>
                                                                     
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Operational Impact: Does your system produce or directly influence any administrative decisions</span> (operational decision with legal or similar significant effect)? i.e., automating decisions on issuing infringements.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Operational Impact: Does your system produce or directly influence any administrative decisions</span> (operational decision with legal or similar significant effect)? e.g. automating decisions on issuing payment defaults.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="impactsAdministrativeDecisions" className="air-inputform-select" value={selectedValues.impactsAdministrativeDecisions || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2033,7 +2045,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Operational Impact: Does your system trigger a real-world action with more than negligible potential effect</span> (meaningful change to environment or system state)? i.e., an automated alerting system.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Operational Impact: Does your system trigger a real-world action with more than negligible potential effect</span> (meaningful change to environment or system state)? e.g. an automated alerting system.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="triggersRealWorldAction" className="air-inputform-select" value={selectedValues.triggersRealWorldAction || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2043,7 +2055,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Autonomous: Does your system operate autonomously</span> or have potential to produce harmful outputs independently of human action, without requiring manual initiation? i.e., autonomous vehicles.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Autonomous: Does your system operate autonomously</span> or have potential to produce harmful outputs independently of human action, without requiring manual initiation? e.g. autonomous vehicles.</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="operatesAutonomously" className="air-inputform-select" value={selectedValues.operatesAutonomously || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2053,7 +2065,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Data Sensitivity: Was any part of your system trained using sensitive information</span> or can it produce outputs which contain sensitive information? i.e. a biometric based face matching system</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Data Sensitivity: Was any part of your system trained using sensitive information</span> or can it produce outputs which contain sensitive information? e.g. a biometric based face matching system</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="dataSensitivity" className="air-inputform-select" value={selectedValues.dataSensitivity || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2063,7 +2075,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Unintended harms: Is there a risk of system failure, misuse, or being inappropriately deployed</span> that could cause harm to an individual or group? i.e., systems using unverifiable data inputs</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Unintended harms: Is there a risk of system failure, misuse, or being inappropriately deployed</span> that could cause harm to an individual or group? e.g. systems using unverifiable data inputs</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="unintendedHarms" className="air-inputform-select" value={selectedValues.unintendedHarms || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2073,7 +2085,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Explainability and Transparency: Does your system fail to provide explainability for generated content and decisions</span>, hindering comprehension by laypeople and assessment by technical experts? i.e., information informing policy development</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-assessment-label"><span className="air-inputform-assessment-strong-label">Explainability and Transparency: Does your system fail to provide explainability for generated content and decisions</span>, hindering comprehension by laypeople and assessment by technical experts? e.g. information informing policy development</label></td>
                                             <td className="air-inputform-field-cell">
                                                 <select name="explainability" className="air-inputform-select" value={selectedValues.explainability || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
@@ -2255,6 +2267,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsQuality" className="air-inputform-select" value={selectedValues.communityBenefitsQuality || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2270,6 +2283,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsProcessing" className="air-inputform-select" value={selectedValues.communityBenefitsProcessing || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2285,6 +2299,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsFinancial" className="air-inputform-select" value={selectedValues.communityBenefitsFinancial || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2300,6 +2315,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsAdaptable" className="air-inputform-select" value={selectedValues.communityBenefitsAdaptable || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2315,6 +2331,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsNewService" className="air-inputform-select" value={selectedValues.communityBenefitsNewService || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2330,6 +2347,7 @@ const AIRiskInputForm = ({
                                                 <select name="communityBenefitsInnovation" className="air-inputform-select" value={selectedValues.communityBenefitsInnovation || ""} onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="very_low">Very Low Confidence</option>
                                                     <option value="low">Low Confidence</option>
                                                     <option value="mid_range">Mid-range Confidence</option>
@@ -2349,7 +2367,7 @@ const AIRiskInputForm = ({
                                                     const riskLevel = getCommunityBenefitsHighestRisk();
                                                     return (
                                                         <div className={`air-benefits-risk-summary ${riskLevel.cssClass}`}>
-                                                            📈 <strong>Community / Organisatioal Benefits Confidence Level: {riskLevel.text}</strong>
+                                                            📈 <strong>Community / Organisational Benefits Confidence Level: {riskLevel.text}</strong>
                                                         </div>
                                                     );
                                                 })()}
@@ -2367,7 +2385,7 @@ const AIRiskInputForm = ({
                                                                 const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                 return `${selectedCount}/${fields.length}`;
                                                             })()})</small></th>
-                                                            <th className="air-benefits-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                            <th className="air-benefits-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                             <th className="air-benefits-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                             <th className="air-benefits-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                             <th className="air-benefits-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -2385,7 +2403,7 @@ const AIRiskInputForm = ({
                                                         ].map(({ field, label }) => (
                                                         selectedValues[field] && (
                                                             <tr key={field}>
-                                                                <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                                <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                                 <td className={`air-ai-risk-level-table-cell ${getBenefitsIndicator(field, 'very_low_na').cellClass}`}>
                                                                     {getBenefitsIndicator(field, 'very_low_na').indicator}
                                                                 </td>
@@ -2442,6 +2460,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                     <option value="">Select...</option>
                                                                     <option value="na">N/A</option>
+                                                                    <option value="unknown">Unknown / needs review</option>
                                                                     <option value="very_low">Very Low Risk</option>
                                                                     <option value="low">Low Risk</option>
                                                                     <option value="mid_range">Mid-range Risk</option>
@@ -2461,6 +2480,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2480,6 +2500,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2499,6 +2520,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2518,6 +2540,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2537,6 +2560,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2556,6 +2580,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2575,6 +2600,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2594,6 +2620,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2613,6 +2640,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2632,6 +2660,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2651,6 +2680,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2670,6 +2700,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2689,6 +2720,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2708,6 +2740,7 @@ const AIRiskInputForm = ({
                                                             >
                                                                 <option value="">Select...</option>
                                                                 <option value="na">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
                                                                 <option value="very_low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid_range">Mid-range Risk</option>
@@ -2723,7 +2756,7 @@ const AIRiskInputForm = ({
                                                     </>
                                                 )}   
                                                 <tr>
-                                                    <td colSpan={3}><em>Reversible vs Irreversible harms: Irreversible harm refers to a situation where it&apos;s impossible to revert to a previous condition before the harm occurred. For example, if an AI system makes an incorrect decision to deny somebody a pension without an option to have that overturned. You should ensure the ability to overturn outcomes if harm is caused or if the AI system makes incorrect decisions</em></td>
+                                                    <td colSpan={3}><em>Reversible vs Irreversible harms: Irreversible harm refers to a situation where it&apos;s impossible to revert to a previous condition before the harm occurred. For example, if an AI system makes an incorrect decision to negatively impact a person&apos;s credit rating without an option to have that overturned. You should ensure the ability to overturn outcomes if harm is caused or if the AI system makes incorrect decisions</em></td>
                                                 </tr>
                                                 <tr>
                                                     <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Could the AI system cause harms that are reversible?</label></td>
@@ -2753,7 +2786,7 @@ const AIRiskInputForm = ({
                                                     <td colSpan={3}><em>Monitoring for possible harms: You must monitor your AI system closely for harms that it may cause. This includes monitoring outputs and testing results to ensure there are no unintended consequences. You should be able to quantify unintended consequences, secondary harms or benefits, and long-term impacts to the community, even during testing and pilot phases. Testing can still lead to harm if the system is making consequential decisions. You must consider and account for this possibility even if human testers are willing volunteers. Changing the context or environment in which the AI system is used can lead to unintended consequences. Planned changes in how the AI is used should be carefully considered and monitoring undertaken</em></td>
                                                 </tr>
                                                 <tr>
-                                                    <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Could the AI system cause harms that are irreversible? Example: Autonomous AI systems on critical infrastructure (i.e. energy)</label></td>
+                                                    <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Could the AI system cause harms that are irreversible? Example: Autonomous AI systems on critical infrastructure (e.g. energy)</label></td>
                                                     <td className="air-inputform-field-cell"><select 
                                                         name="communityHarmsIrreversibleConfidenceLevel" 
                                                         className="air-inputform-select"
@@ -2780,7 +2813,7 @@ const AIRiskInputForm = ({
                                                     <td colSpan={3}><em>Secondary harms: Sometimes harms are felt by people who are not direct recipients of the product of service. We refer to these as secondary harms. Secondary harms include things like a loss of trust. You need to think deeply about everyone who might be impacted, well beyond the obvious end user.</em></td>
                                                 </tr>
                                                 <tr>
-                                                    <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Could the AI System result in secondary harms, or result in a cumulative harm from repeated application of the AI System? Example of a cumulative harm is a video system initially collecting and analysing data for security purposes, but over time, as more data is gathered and analysed, individual privacy could be at risk.</label></td>
+                                                    <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Could the AI System result in secondary harms, or result in a cumulative harm from repeated application of the AI System?</label></td>
                                                     <td className="air-inputform-field-cell"><select 
                                                         name="communityHarmsSecondaryCumulativeConfidenceLevel" 
                                                         className="air-inputform-select"
@@ -2803,6 +2836,9 @@ const AIRiskInputForm = ({
                                                         </td>
                                                     </tr>
                                                 )}
+                                                <tr>
+                                                    <td colSpan={3}><em>Example of a cumulative harm is a video system initially collecting and analysing data for security purposes, but over time, as more data is gathered and analysed, individual privacy could be at risk.</em></td>
+                                                </tr>
                                                 <tr>
                                                     <td colSpan={3}><hr /></td>
                                                 </tr>
@@ -2835,7 +2871,7 @@ const AIRiskInputForm = ({
                                                                             const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                             return `${selectedCount}/${fields.length}`;
                                                                         })()})</small></th>
-                                                                <th className="air-harms-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-harms-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                         <th className="air-harms-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                         <th className="air-harms-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                         <th className="air-harms-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -2865,7 +2901,7 @@ const AIRiskInputForm = ({
                                                                     ].map(({ field, label, indicator }) => (
                                                                     selectedValues[field] && (
                                                                         <tr key={field}>
-                                                                            <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                                            <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                                             <td className={`air-ai-risk-level-table-cell ${indicator(field, 'very_low_na').cellClass}`}>
                                                                                 {indicator(field, 'very_low_na').indicator}
                                                                             </td>
@@ -2917,6 +2953,7 @@ const AIRiskInputForm = ({
                                                                 >
                                                                     <option value="">Select...</option>
                                                                     <option value="new">N/A</option>
+                                                                    <option value="unknown">Unknown / needs review</option>
                                                                     <option value="existing">Low Risk</option>
                                                                     <option value="unclear">Mid-range Risk</option>
                                                                     <option value="high">High Risk</option>
@@ -2934,6 +2971,7 @@ const AIRiskInputForm = ({
                                                                 >
                                                                     <option value="">Select...</option>
                                                                     <option value="new">N/A</option>
+                                                                    <option value="unknown">Unknown / needs review</option>
                                                                     <option value="existing">Low Risk</option>
                                                                     <option value="unclear">Mid-range Risk</option>
                                                                     <option value="high">High Risk</option>
@@ -2951,6 +2989,7 @@ const AIRiskInputForm = ({
                                                                 >
                                                                     <option value="">Select...</option>
                                                                     <option value="new">N/A</option>
+                                                                    <option value="unknown">Unknown / needs review</option>
                                                                     <option value="existing">Low Risk</option>
                                                                     <option value="unclear">Mid-range Risk</option>
                                                                     <option value="high">High Risk</option>
@@ -2970,6 +3009,7 @@ const AIRiskInputForm = ({
                                                         >
                                                             <option value="">Select...</option>
                                                             <option value="new">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="existing">Low Risk</option>
                                                             <option value="unclear">Mid-range Risk</option>
                                                             <option value="high">High Risk</option>
@@ -2987,6 +3027,7 @@ const AIRiskInputForm = ({
                                                         >
                                                             <option value="">Select...</option>
                                                             <option value="new">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="existing">Low Risk</option>
                                                             <option value="unclear">Mid-range Risk</option>
                                                             <option value="high">High Risk</option>
@@ -3004,6 +3045,7 @@ const AIRiskInputForm = ({
                                                         >
                                                             <option value="">Select...</option>
                                                             <option value="new">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="existing">Low Risk</option>
                                                             <option value="unclear">Mid-range Risk</option>
                                                             <option value="high">High Risk</option>
@@ -3021,6 +3063,7 @@ const AIRiskInputForm = ({
                                                         >
                                                             <option value="">Select...</option>
                                                             <option value="new">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="existing">Low Risk</option>
                                                             <option value="unclear">Mid-range Risk</option>
                                                             <option value="high">High Risk</option>
@@ -3038,6 +3081,7 @@ const AIRiskInputForm = ({
                                                         >
                                                             <option value="">Select...</option>
                                                             <option value="new">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="existing">Low Risk</option>
                                                             <option value="unclear">Mid-range Risk</option>
                                                             <option value="high">High Risk</option>
@@ -3049,7 +3093,7 @@ const AIRiskInputForm = ({
                                                         <td colSpan={3}><hr /></td>
                                                     </tr>
                                                     <tr>
-                                                        <td colSpan={3}><em>Alternatives: For an AI system to be viable, AI must be the most appropriate system for your service delivery or policy problem.  AI systems can come with more risk and cost than traditional tools. You should use an AI system when it the best system to maximise the benefit for the customer and for government.</em></td>
+                                                        <td colSpan={3}><em>Alternatives: For an AI system to be viable, AI must be the most appropriate system for your service delivery or policy problem.  AI systems can come with more risk and cost than traditional tools. You should use an AI system when it the best system to maximise the benefit for the customer and for the organisation.</em></td>
                                                     </tr>
                                                     <tr>
                                                         <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Were other non-AI systems considered?</label></td>
@@ -3123,7 +3167,7 @@ const AIRiskInputForm = ({
                                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                     return `${selectedCount}/${fields.length}`;
                                                                 })()})</small></th>
-                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -3134,10 +3178,10 @@ const AIRiskInputForm = ({
                                                             {[
                                                             { field: 'communityRisksNewOrExistingService', label: 'New/Existing Service', indicator: getRisksIndicator },
                                                             { field: 'communityRisksDiscriminationUnintendedBias', label: 'Discrimination/Bias', indicator: getRisksIndicator },
+                                                            { field: 'communityRisksLinkageUnclear', label: 'Unclear Linkage', indicator: getRisksIndicator },
                                                             { field: 'communityRisksSinglePointOfFailure', label: 'Single Point of Failure', indicator: getRisksIndicator },
                                                             { field: 'communityRisksHumanOversight', label: 'Human Oversight', indicator: getRisksIndicator },
                                                             { field: 'communityRisksOverRelianceFalseAlert', label: 'Over-reliance/False Alerts', indicator: getRisksIndicator },
-                                                            { field: 'communityRisksLinkageUnclear', label: 'Unclear Linkage', indicator: getRisksIndicator },
                                                             { field: 'communityRisksExplainability', label: 'Explainability/Transparency', indicator: getRisksIndicator },
                                                             { field: 'communityRisksBudgetOverrun', label: 'Budget/Cost Overrun', indicator: getRisksIndicator },
                                                             { field: 'communityRisksNonAISystems', label: 'Non-AI Alternatives', indicator: getRisksIndicatorSpecial },
@@ -3145,7 +3189,7 @@ const AIRiskInputForm = ({
                                                             ].map(({ field, label, indicator }) => (
                                                             selectedValues[field] && (
                                                                 <tr key={field}>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${indicator(field, 'very_low_na').cellClass}`}>
                                                                         {indicator(field, 'very_low_na').indicator}
                                                                     </td>
@@ -3197,7 +3241,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksIncompleteData || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksIncompleteData')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3211,7 +3258,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksPoorlyDefined || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksPoorlyDefined')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3225,7 +3275,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksNoMonitoring || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksNoMonitoring')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3239,7 +3292,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksOutlierData || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksOutlierData')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3253,7 +3309,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksDataCleansing || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksDataCleansing')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3267,7 +3326,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksBiasDetection || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksBiasDetection')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3281,7 +3343,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksReproducibility || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksReproducibility')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3295,7 +3360,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksDataLinking || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksDataLinking')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3309,7 +3377,10 @@ const AIRiskInputForm = ({
                                                                 value={selectedValues.fairnessRisksTrainingData || ''}
                                                                 onChange={handleSelectChange}>
                                                                 <option value="">Select...</option>
-                                                                <option value="na">Very Low or N/A Risk</option>
+                                                                {previousAnswerOption('fairnessRisksTrainingData')}
+                                                                <option value="not-applicable">N/A</option>
+                                                                <option value="unknown">Unknown / needs review</option>
+                                                                <option value="very-low">Very Low Risk</option>
                                                                 <option value="low">Low Risk</option>
                                                                 <option value="mid-range">Mid-Range Risk</option>
                                                                 <option value="high">High Risk</option>
@@ -3349,7 +3420,7 @@ const AIRiskInputForm = ({
                                                 <td colSpan={3}><em>Data quality: Data quality is often described in terms of minimum requirements for accuracy, timeliness, completeness, and consistency. Your AI system may be significantly impacted by poor quality data. It is important to understand how significant the impact is before relying on insights or decisions generated by the AI system. Absence of data may lead to unintended biases impacting insights generated by the AI system. Unbalanced data is a common problem when training AI systems (the situation where the distribution of classes or categories in the training dataset is not representative of the real-world scenario</em></td>
                                             </tr>
                                             <tr>
-                                                <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Is the data that you need for your system available and of appropriate quality given the potential harms identified? If your system is a data creation or data cleansing application, answer according to the availability of any existing data that is needed for the solution to succeed, for example, training datasets.</label></td>
+                                                <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Is the data that you need for your system available and of appropriate quality given the potential harms identified?</label></td>
                                                 <td className="air-inputform-field-cell"><select name="fairnessControlsDataAvailability" className="air-inputform-select"
                                                     value={selectedValues.fairnessControlsDataAvailability || ''}
                                                     onChange={handleSelectChange}>
@@ -3368,6 +3439,9 @@ const AIRiskInputForm = ({
                                                     </td>
                                                 </tr>
                                             )}
+                                            <tr>
+                                                <td colSpan={3}><em>Example: If your system relies on external datasets, ensure they are accessible and of sufficient quality to mitigate potential harms.</em></td>
+                                            </tr>
                                             <tr>
                                                 <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Does your data reflect the population that will be impacted by your system?</label></td>
                                                 <td className="air-inputform-field-cell"><select name="fairnessControlsDataPopulation" className="air-inputform-select"
@@ -3485,7 +3559,7 @@ const AIRiskInputForm = ({
                                             )}
                                             <tr>
                                                 <td colSpan={3}><em>Measuring AI system performance: Elevated risk uses of AI should have clear performance monitoring and calibration schedules. <br/>
-                                                    For Elevated risk uses of AI which are continuously training and adapting with moderate residual risks, weekly performance monitoring and calibration is recommended. <br/>
+                                                    For elevated risk uses of AI which are continuously training and adapting with moderate residual risks, weekly performance monitoring and calibration is recommended. <br/>
                                                     For low risk, monthly evaluation and calibration is recommended. <br/>
                                                     For operational systems with High risk or Very High risk, a custom evaluation and calibration will be required.</em></td>
                                             </tr>
@@ -3533,7 +3607,7 @@ const AIRiskInputForm = ({
                                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                     return `${selectedCount}/${fields.length}`;
                                                                 })()})</small></th>
-                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -3563,7 +3637,7 @@ const AIRiskInputForm = ({
                                                             ].map(({ field, label }) => (
                                                             selectedValues[field] && (
                                                                 <tr key={field}>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getFairnessIndicator(selectedValues[field], 'very_low_na').cellClass}`}>
                                                                         {getFairnessIndicator(selectedValues[field], 'very_low_na').indicator}
                                                                     </td>
@@ -3616,7 +3690,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveChildren || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveChildren')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3637,7 +3714,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveReligious || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveReligious')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3658,7 +3738,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveRacial || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveRacial')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3679,7 +3762,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitivePolitical || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitivePolitical')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3700,7 +3786,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveUnion || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveUnion')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3721,7 +3810,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveGender || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveGender')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3742,7 +3834,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveCriminalRecord || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveCriminalRecord')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3763,7 +3858,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveHealth || ''}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveHealth')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3784,7 +3882,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveBiometric || ""} 
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveBiometric')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3805,7 +3906,10 @@ const AIRiskInputForm = ({
                                                             value={selectedValues.privacyControlsSensitiveOtherData || ""} 
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
-                                                            <option value="na">&gt; 50 or N/A</option> {/* Very Low Risk or N/A */}
+                                                            {previousAnswerOption('privacyControlsSensitiveOtherData')}
+                                                            <option value="not-applicable">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
+                                                            <option value="very-low">&gt; 50</option>
                                                             <option value="low">&gt; 20 and &lt; 50</option> {/* Low Risk */}
                                                             <option value="mid-range">&gt; 10 and &lt; 20</option> {/* Mid-range Risk */}
                                                             <option value="high">&gt; 5 and &lt; 10</option> {/* High Risk */}
@@ -3965,7 +4069,7 @@ const AIRiskInputForm = ({
                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                     return `${selectedCount}/${fields.length}`;
                                                 })()})</small></th>
-                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -3994,7 +4098,7 @@ const AIRiskInputForm = ({
                                             ].map(({ field, label }) => (
                                             selectedValues[field] && (
                                                 <tr key={field}>
-                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                     <td className={`air-ai-risk-level-table-cell ${getPrivacyAndSecurityIndicator(selectedValues[field], 'very_low_na').cellClass}`}>
                                                         {getPrivacyAndSecurityIndicator(selectedValues[field], 'very_low_na').indicator}
                                                     </td>
@@ -4045,6 +4149,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4059,6 +4164,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4073,6 +4179,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4083,12 +4190,13 @@ const AIRiskInputForm = ({
                                             {viewMode !== 'minimal' && (
                                                 <>
                                                     <tr>
-                                                        <td className="air-inputform-field-cell-label"><label className="air-inputform-label">A member of the public being unaware that they are interacting with an AI system</label></td>
+                                                        <td className="air-inputform-field-cell-label"><label className="air-inputform-label">A user being unaware that they are interacting with an AI system</label></td>
                                                         <td className="air-inputform-field-cell"><select name="transparencyPublicAwareness" className="air-inputform-select"
                                                             value={selectedValues.transparencyPublicAwareness || ""}
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
                                                             <option value="na">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="low">Low</option>
                                                             <option value="mid-range">Mid-range</option>
                                                             <option value="high">High</option>
@@ -4103,6 +4211,7 @@ const AIRiskInputForm = ({
                                                             onChange={handleSelectChange}>
                                                             <option value="">Select...</option>
                                                             <option value="na">N/A</option>
+                                                            <option value="unknown">Unknown / needs review</option>
                                                             <option value="low">Low</option>
                                                             <option value="mid-range">Mid-range</option>
                                                             <option value="high">High</option>
@@ -4119,6 +4228,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4132,7 +4242,7 @@ const AIRiskInputForm = ({
                                                         <td colSpan={3}><hr /></td>
                                                     </tr>
                                                     <tr>
-                                                        <td colSpan={3}><em>Consultation: You must consult with the relevant community when you design your system. This is particularly important for Elevated risk uses of AI. Communities have the right to influence government decision-making where those decisions, and the data on which they are based, will have an impact on them. For AI intended to operate under legislation which allows use without community consultation, the public benefits must be clear before proceeding.</em></td>
+                                                        <td colSpan={3}><em>Consultation: You must consult with the relevant community when you design your system. This is particularly important for elevated risk uses of AI. Communities have the right to influence organisational decision-making where those decisions, and the data on which they are based, will have an impact on them. For AI intended to operate under legislation which allows use without community consultation, the public benefits must be clear before proceeding.</em></td>
                                                     </tr>
                                                     <tr>
                                                         <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Have you consulted with the relevant community that will benefit from (or be impacted by) the system?</label></td>
@@ -4154,7 +4264,7 @@ const AIRiskInputForm = ({
                                                         </tr>
                                                     )}
                                                     <tr>
-                                                        <td colSpan={3}><em>Sharing project goals: It is important to encourage public trust in AI, by ensuring AI implementation is transparent and accountable, and that AI delivers positive outcomes to citizens.</em></td>
+                                                        <td colSpan={3}><em>Sharing project goals: It is important to encourage trust in AI, by ensuring AI implementation is transparent and accountable, and that AI delivers positive outcomes to impacted communities.</em></td>
                                                     </tr>
                                                     <tr>
                                                         <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Are the scope and goals of the project publicly available, and have you communicated how safeguards have been put in place to mitigate any potential harms? Explore diverse approaches to instil confidence within communities regarding your AI utilisation. This may entail targeted communication strategies or maintaining public registers. Offer concise and straightforward explanations of your AI usage to those potentially affected, especially for elevated risk. Ensure these explanations foster trust without generating confusion.</label></td>
@@ -4240,7 +4350,7 @@ const AIRiskInputForm = ({
                                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                     return `${selectedCount}/${fields.length}`;
                                                                 })()})</small></th>
-                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -4263,7 +4373,7 @@ const AIRiskInputForm = ({
                                                             ].map(({ field, label }) => (
                                                             selectedValues[field] && (
                                                                 <tr key={field}>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>{label}</strong>{answerStatus(field)}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getTransparencyIndicator(selectedValues[field], 'very_low_na').cellClass}`}>
                                                                         {getTransparencyIndicator(selectedValues[field], 'very_low_na').indicator}
                                                                     </td>
@@ -4319,6 +4429,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4333,6 +4444,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4347,6 +4459,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4361,6 +4474,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4375,6 +4489,7 @@ const AIRiskInputForm = ({
                                                     onChange={handleSelectChange}>
                                                     <option value="">Select...</option>
                                                     <option value="na">N/A</option>
+                                                    <option value="unknown">Unknown / needs review</option>
                                                     <option value="low">Low</option>
                                                     <option value="mid-range">Mid-range</option>
                                                     <option value="high">High</option>
@@ -4499,7 +4614,7 @@ const AIRiskInputForm = ({
                                                 <td colSpan={3}><hr /></td>
                                             </tr>
                                             <tr>
-                                                <td colSpan={3}><em>Human intervention and accountability: For elevated-risk applications, it&apos;s crucial to ensure human accountability and intervention capabilities. Consider updating your business continuity plans accordingly to reflect this. This principle may also be relevant for non-elevated risk uses of AI. Doing so will help build public confidence and control in your AI system.</em></td>
+                                                <td colSpan={3}><em>Human intervention and accountability: For elevated-risk applications, it&apos;s crucial to ensure human accountability and intervention capabilities. Consider updating your business continuity plans accordingly to reflect this. This principle may also be relevant for non-elevated risk uses of AI. Doing so will help build broader confidence and control in your AI system.</em></td>
                                             </tr>
                                             <tr>
                                                 <td colSpan={3}>Have you established a clear process to:</td>
@@ -4578,7 +4693,7 @@ const AIRiskInputForm = ({
                                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                     return `${selectedCount}/${fields.length}`;
                                                                 })()})</small></th>
-                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -4588,7 +4703,7 @@ const AIRiskInputForm = ({
                                                         <tbody>
                                                             {selectedValues.accountabilityTraining && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Training on responsible AI use</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Training on responsible AI use</strong>{answerStatus('accountabilityTraining')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityTraining', selectedValues.accountabilityTraining, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityTraining', selectedValues.accountabilityTraining, 'very_low_na').indicator}
                                                                     </td>
@@ -4608,7 +4723,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityAwareness && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Awareness of AI system capabilities and limitations</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Awareness of AI system capabilities and limitations</strong>{answerStatus('accountabilityAwareness')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityAwareness', selectedValues.accountabilityAwareness, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityAwareness', selectedValues.accountabilityAwareness, 'very_low_na').indicator}
                                                                     </td>
@@ -4628,7 +4743,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityDocumentation && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Documentation and record-keeping processes</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Documentation and record-keeping processes</strong>{answerStatus('accountabilityDocumentation')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityDocumentation', selectedValues.accountabilityDocumentation, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityDocumentation', selectedValues.accountabilityDocumentation, 'very_low_na').indicator}
                                                                     </td>
@@ -4648,7 +4763,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityDecisionHistory && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Decision history and audit trail maintenance</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Decision history and audit trail maintenance</strong>{answerStatus('accountabilityDecisionHistory')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityDecisionHistory', selectedValues.accountabilityDecisionHistory, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityDecisionHistory', selectedValues.accountabilityDecisionHistory, 'very_low_na').indicator}
                                                                     </td>
@@ -4668,7 +4783,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityThirdParties && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Third-party AI system oversight and accountability</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Third-party AI system oversight and accountability</strong>{answerStatus('accountabilityThirdParties')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityThirdParties', selectedValues.accountabilityThirdParties, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityThirdParties', selectedValues.accountabilityThirdParties, 'very_low_na').indicator}
                                                                     </td>
@@ -4688,7 +4803,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsibleUse && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Use Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Use Officer</strong>{answerStatus('accountabilityResponsibleUse')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsibleUse', selectedValues.accountabilityResponsibleUse, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsibleUse', selectedValues.accountabilityResponsibleUse, 'very_low_na').indicator}
                                                                     </td>
@@ -4708,7 +4823,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsiblePolicy && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Policy Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Policy Officer</strong>{answerStatus('accountabilityResponsiblePolicy')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsiblePolicy', selectedValues.accountabilityResponsiblePolicy, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsiblePolicy', selectedValues.accountabilityResponsiblePolicy, 'very_low_na').indicator}
                                                                     </td>
@@ -4728,7 +4843,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsibleMonitoring && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Monitoring Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Monitoring Officer</strong>{answerStatus('accountabilityResponsibleMonitoring')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsibleMonitoring', selectedValues.accountabilityResponsibleMonitoring, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsibleMonitoring', selectedValues.accountabilityResponsibleMonitoring, 'very_low_na').indicator}
                                                                     </td>
@@ -4748,7 +4863,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsibleDataGovernance && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Data Governance Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Data Governance Officer</strong>{answerStatus('accountabilityResponsibleDataGovernance')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsibleDataGovernance', selectedValues.accountabilityResponsibleDataGovernance, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsibleDataGovernance', selectedValues.accountabilityResponsibleDataGovernance, 'very_low_na').indicator}
                                                                     </td>
@@ -4768,7 +4883,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsibleTechnicalGovernance && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Technical Governance Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Technical Governance Officer</strong>{answerStatus('accountabilityResponsibleTechnicalGovernance')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsibleTechnicalGovernance', selectedValues.accountabilityResponsibleTechnicalGovernance, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsibleTechnicalGovernance', selectedValues.accountabilityResponsibleTechnicalGovernance, 'very_low_na').indicator}
                                                                     </td>
@@ -4788,7 +4903,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityResponsibleAppealRedress && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Appeal and Redress Officer</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Responsible AI Appeal and Redress Officer</strong>{answerStatus('accountabilityResponsibleAppealRedress')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityResponsibleAppealRedress', selectedValues.accountabilityResponsibleAppealRedress, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityResponsibleAppealRedress', selectedValues.accountabilityResponsibleAppealRedress, 'very_low_na').indicator}
                                                                     </td>
@@ -4808,7 +4923,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityInterventionProcess && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Intervention process for harmful content</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Intervention process for harmful content</strong>{answerStatus('accountabilityInterventionProcess')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityInterventionProcess', selectedValues.accountabilityInterventionProcess, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityInterventionProcess', selectedValues.accountabilityInterventionProcess, 'very_low_na').indicator}
                                                                     </td>
@@ -4828,7 +4943,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.accountabilityOverconfidenceProcess && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Process to mitigate over-confidence</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Process to mitigate over-confidence</strong>{answerStatus('accountabilityOverconfidenceProcess')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getAccountabilityIndicator('accountabilityOverconfidenceProcess', selectedValues.accountabilityOverconfidenceProcess, 'very_low_na').cellClass}`}>
                                                                         {getAccountabilityIndicator('accountabilityOverconfidenceProcess', selectedValues.accountabilityOverconfidenceProcess, 'very_low_na').indicator}
                                                                     </td>
@@ -4880,16 +4995,19 @@ const AIRiskInputForm = ({
                                             <td colSpan={3}><em>Review your self-assessment, list here the mitigations to be applied and the high-level steps you will take in ensuring these are included in your overall risk management plan. Record your decision, the self-assessment and any supporting information in your Records System.</em></td>
                                         </tr>
                                         <tr>
-                                            <td colSpan={3}><em>The importance of documenting your assessment: You must make sure your answers, explanations and risk mitigating controls are recorded in your Record Management system. For Elevated risk uses of AI which include Mid-Range risks or higher, the public benefits must be clear and documented before proceeding.</em></td>
+                                            <td colSpan={3}><em>The importance of documenting your assessment: You must make sure your answers, explanations and risk mitigating controls are recorded in your Record Management system. For elevated risk uses of AI which include Mid-Range risks or higher, the benefits must be clear and documented before proceeding.</em></td>
                                         </tr>
                                         <tr>
-                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Is your project / system an elevated risk? If, after considering all mitigations provided within the self-assessment, Mid-range or higher residual risk(s) persist, this constitutes an Elevated risk use of AI. Use of a non-transparent, non-auditable algorithms or training data will likely be an elevated risk use of AI. They require protections limiting scope of use, or additional risk mitigations.</label></td>
+                                            <td className="air-inputform-field-cell-label"><label className="air-inputform-label">Is your project / system an elevated risk? If, after considering all mitigations provided within the self-assessment, Mid-range or higher residual risk(s) persist, this constitutes an elevated risk use of AI. Use of a non-transparent, non-auditable algorithms or training data will likely be an elevated risk use of AI. They require protections limiting scope of use, or additional risk mitigations.</label></td>
                                             <td className="air-inputform-field-cell"><select name="elevatedRisk" className="air-inputform-select" value={selectedValues.elevatedRisk || ""} onChange={handleSelectChange}>
                                                 <option value="">Select...</option>
                                                 <option value="yes-high">Yes, I have a high or very high risk residual risk</option> {/* Very High Risk - Don't proceed without legal advice. If the pilot proceeds, pilot first with ongoing controls and monitoring. A formal review should be conducted after pilot phase. Conduct an independent risk audit, and your self-assessment needs to be reviewed by the company&apos;s AI Review Committee. If your solution is operational - consult responsible officers for an appropriate equivalent action. */}
                                                 <option value="yes-mid">Yes, I have mid-range residual risks</option> {/* Mid-range Risk - Don't proceed without legal advice. If the project proceeds, pilot first with ongoing controls and monitoring, consider a review by the company&apos;s AI Review Committee and conduct an independent risk audit. If your solution is operational - consult responsible officers for an appropriate equivalent action. */}
                                                 <option value="no-low">No, I have low residual risks</option> {/* Low Risk - If the project proceeds, pilot first with ongoing controls and monitoring. If your solution is operational - consult responsible officers for an appropriate equivalent action. */}
-                                                <option value="no-very-low">No, I have very low or N/A residual risk</option> {/* Very Low Risk - Proceed with appropriate controls and monitoring. */}
+                                                {previousAnswerOption('elevatedRisk')}
+                                                <option value="not-applicable">N/A</option>
+                                                <option value="unknown">Unknown / needs review</option>
+                                                <option value="no-very-low-confirmed">No, I have very low residual risk</option>
                                             </select></td>
                                             <td><textarea name="elevatedRiskDetails" value={form.elevatedRiskDetails} onChange={handleChange} className="air-inputform-textarea" placeholder="Provide details..."></textarea></td>
                                         </tr>
@@ -4925,9 +5043,9 @@ const AIRiskInputForm = ({
                                         <tr>
                                             <td className="air-inputform-field-cell-label"><label className="air-inputform-label">When considering risks, did you identify treatments for these risks that were system requirements or contractual controls? In terms of a relative scope for control of potential risks:
                                                 <ul>
-                                                    <li>Buy AI and use has high supplier control, low agency control</li>
-                                                    <li>Embed AI and/or co-train has shared supplier and agency control</li>
-                                                    <li>Develop AI and/or train has no supplier control, full agency control</li>
+                                                    <li>Buy AI and use has high supplier control, low organisational control</li>
+                                                    <li>Embed AI and/or co-train has shared supplier and organisational control</li>
+                                                    <li>Develop AI and/or train has no supplier control, full organisational control</li>
                                                 </ul>
                                                 Ensure that supplier services are considered for providing skills development and knowledge transfer to help fulfill your responsibilities.</label>
                                             </td>
@@ -5070,7 +5188,7 @@ const AIRiskInputForm = ({
                                                                     const selectedCount = fields.filter(field => selectedValues[field]).length;
                                                                     return `${selectedCount}/${fields.length}`;
                                                                 })()})</small></th>
-                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                                                <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                                                 <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                                                 <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                                                 <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -5080,7 +5198,7 @@ const AIRiskInputForm = ({
                                                         <tbody>
                                                             {selectedValues.procurementControls && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>System Requirements and Contractual Controls</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>System Requirements and Contractual Controls</strong>{answerStatus('procurementControls')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementControls', selectedValues.procurementControls, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementControls', selectedValues.procurementControls, 'very_low_na').indicator}
                                                                     </td>
@@ -5100,7 +5218,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.procurementContractualClauses && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Contractual Clauses Assessment</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Contractual Clauses Assessment</strong>{answerStatus('procurementContractualClauses')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementContractualClauses', selectedValues.procurementContractualClauses, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementContractualClauses', selectedValues.procurementContractualClauses, 'very_low_na').indicator}
                                                                     </td>
@@ -5120,7 +5238,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.procurementSupplierQuestions && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Unanswered Supplier Questions</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Unanswered Supplier Questions</strong>{answerStatus('procurementSupplierQuestions')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementSupplierQuestions', selectedValues.procurementSupplierQuestions, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementSupplierQuestions', selectedValues.procurementSupplierQuestions, 'very_low_na').indicator}
                                                                     </td>
@@ -5140,7 +5258,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.procurementResidualRiskFactors && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Residual Risk Factors Above Low</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Residual Risk Factors Above Low</strong>{answerStatus('procurementResidualRiskFactors')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementResidualRiskFactors', selectedValues.procurementResidualRiskFactors, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementResidualRiskFactors', selectedValues.procurementResidualRiskFactors, 'very_low_na').indicator}
                                                                     </td>
@@ -5160,7 +5278,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.procurementSystemRequirements && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>System Requirements Identification</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>System Requirements Identification</strong>{answerStatus('procurementSystemRequirements')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementSystemRequirements', selectedValues.procurementSystemRequirements, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementSystemRequirements', selectedValues.procurementSystemRequirements, 'very_low_na').indicator}
                                                                     </td>
@@ -5180,7 +5298,7 @@ const AIRiskInputForm = ({
                                                             )}
                                                             {selectedValues.procurementRiskTreatments && (
                                                                 <tr>
-                                                                    <td className="air-ai-risk-level-table-cell"><strong>Appropriate Risk Treatments</strong></td>
+                                                                    <td className="air-ai-risk-level-table-cell"><strong>Appropriate Risk Treatments</strong>{answerStatus('procurementRiskTreatments')}</td>
                                                                     <td className={`air-ai-risk-level-table-cell ${getProcurementIndicator('procurementRiskTreatments', selectedValues.procurementRiskTreatments, 'very_low_na').cellClass}`}>
                                                                         {getProcurementIndicator('procurementRiskTreatments', selectedValues.procurementRiskTreatments, 'very_low_na').indicator}
                                                                     </td>
@@ -5223,7 +5341,7 @@ const AIRiskInputForm = ({
                                                     // Community Harms
                                                     'communityHarmsPhysicalConfidenceLevel', 'communityHarmsPsychologicalConfidenceLevel', 'communityHarmsEnvironmentalConfidenceLevel', 'communityHarmsUnauthorisedUseConfidenceLevel', 'communityHarmsImpactOnRightsConfidenceLevel', 'communityHarmsMisidentificationConfidenceLevel', 'communityHarmsMisapplicationConfidenceLevel', 'communityHarmsOtherFinancialImpactConfidenceLevel', 'communityHarmsIncorrectAdviceConfidenceLevel', 'communityHarmsInconvenienceDelayConfidenceLevel', 'communityHarmsErosionOfTrustConfidenceLevel', 'communityHarmsEthicalImplicationsConfidenceLevel', 'communityHarmsEconomicDisruptionConfidenceLevel', 'communityHarmsSocialInequalityConfidenceLevel', 'communityHarmsOtherConfidenceLevel', 'communityHarmsReversibleConfidenceLevel', 'communityHarmsIrreversibleConfidenceLevel', 'communityHarmsSecondaryCumulativeConfidenceLevel',
                                                     // Community Risks
-                                                    'communityRisksNewOrExistingService', 'communityRisksDiscriminationUnintendedBias', 'communityRisksSinglePointOfFailure', 'communityRisksHumanOversight', 'communityRisksOverRelianceFalseAlert', 'communityRisksLinkageUnclear', 'communityRisksExplainability', 'communityRisksNonAISystems', 'communityRisksInformationCompliance',
+                                                    'communityRisksNewOrExistingService', 'communityRisksDiscriminationUnintendedBias', 'communityRisksSinglePointOfFailure', 'communityRisksHumanOversight', 'communityRisksOverRelianceFalseAlert', 'communityRisksLinkageUnclear', 'communityRisksExplainability', 'communityRisksBudgetOverrun', 'communityRisksNonAISystems', 'communityRisksInformationCompliance',
                                                     // Fairness
                                                     'fairnessRisksIncompleteData', 'fairnessRisksPoorlyDefined', 'fairnessRisksNoMonitoring', 'fairnessRisksOutlierData', 'fairnessRisksDataCleansing', 'fairnessRisksBiasDetection', 'fairnessRisksReproducibility', 'fairnessRisksDataLinking', 'fairnessRisksTrainingData', 'fairnessControlsDataSelection', 'fairnessControlsDataAvailability', 'fairnessControlsDataPopulation', 'fairnessControlsDiversityInclusion', 'fairnessControlsGenderMinority', 'fairnessControlsPerformanceMeasures', 'fairnessControlsPerformanceCalibration',
                                                     // Privacy and Security
@@ -5236,7 +5354,7 @@ const AIRiskInputForm = ({
                                                 const selectedCount = allFields.filter(field => selectedValues[field]).length;
                                                 return `${selectedCount}/${allFields.length}`;
                                             })()})</small></th>
-                                            <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low or N/A</th>
+                                            <th className="air-risks-cell-header-very_low_na air-ai-risk-level-table-header">Very Low</th>
                                             <th className="air-risks-cell-header-low air-ai-risk-level-table-header">Low</th>
                                             <th className="air-risks-cell-header-mid_range air-ai-risk-level-table-header">Mid-range</th>
                                             <th className="air-risks-cell-header-high air-ai-risk-level-table-header">High</th>
@@ -5245,7 +5363,7 @@ const AIRiskInputForm = ({
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td className="air-ai-risk-level-table-cell"><strong>Community</strong></td>
+                                            <td className="air-ai-risk-level-table-cell"><strong>Community</strong><br /><small>{getOverallCategoryStatus('community')}</small></td>
                                             <td className={`air-ai-risk-level-table-cell ${getOverallRiskIndicator('community', 'very_low_na').cellClass}`}>
                                                 {getOverallRiskIndicator('community', 'very_low_na').indicator}
                                             </td>
@@ -5263,7 +5381,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-ai-risk-level-table-cell"><strong>Fairness</strong></td>
+                                            <td className="air-ai-risk-level-table-cell"><strong>Fairness</strong><br /><small>{getOverallCategoryStatus('fairness')}</small></td>
                                             <td className={`air-ai-risk-level-table-cell ${getOverallRiskIndicator('fairness', 'very_low_na').cellClass}`}>
                                                 {getOverallRiskIndicator('fairness', 'very_low_na').indicator}
                                             </td>
@@ -5281,7 +5399,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-ai-risk-level-table-cell"><strong>Privacy and Security</strong></td>
+                                            <td className="air-ai-risk-level-table-cell"><strong>Privacy and Security</strong><br /><small>{getOverallCategoryStatus('privacy')}</small></td>
                                             <td className={`air-ai-risk-level-table-cell ${getOverallRiskIndicator('privacy', 'very_low_na').cellClass}`}>
                                                 {getOverallRiskIndicator('privacy', 'very_low_na').indicator}
                                             </td>
@@ -5299,7 +5417,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-ai-risk-level-table-cell"><strong>Transparency</strong></td>
+                                            <td className="air-ai-risk-level-table-cell"><strong>Transparency</strong><br /><small>{getOverallCategoryStatus('transparency')}</small></td>
                                             <td className={`air-ai-risk-level-table-cell ${getOverallRiskIndicator('transparency', 'very_low_na').cellClass}`}>
                                                 {getOverallRiskIndicator('transparency', 'very_low_na').indicator}
                                             </td>
@@ -5317,7 +5435,7 @@ const AIRiskInputForm = ({
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="air-ai-risk-level-table-cell"><strong>Accountability</strong></td>
+                                            <td className="air-ai-risk-level-table-cell"><strong>Accountability</strong><br /><small>{getOverallCategoryStatus('accountability')}</small></td>
                                             <td className={`air-ai-risk-level-table-cell ${getOverallRiskIndicator('accountability', 'very_low_na').cellClass}`}>
                                                 {getOverallRiskIndicator('accountability', 'very_low_na').indicator}
                                             </td>
@@ -5342,7 +5460,10 @@ const AIRiskInputForm = ({
                 </tbody>
             </table>
             <div>
-                <BackToTopButton />
+                <BackToTopButton
+                    onClick={scrollToRiskAssessment}
+                    title="Back to top of Risk Assessment Input Form section"
+                />
             </div>
             <div className="air-button-container">
                 <div className="air-button-group">
@@ -5364,6 +5485,18 @@ const AIRiskInputForm = ({
         </details>
     </form>
   );
+};
+
+const AIRiskInputForm = (props) => {
+    const [viewMode, setViewMode] = useState(props.initialViewMode || 'basic');
+    return (
+        <AIRiskInputFormFields
+            key={props.editIndex ?? 'new'}
+            {...props}
+            viewMode={viewMode}
+            setViewMode={setViewMode}
+        />
+    );
 };
 
 export default React.memo(AIRiskInputForm);

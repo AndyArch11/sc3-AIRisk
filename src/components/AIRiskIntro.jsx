@@ -1,41 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
+import BackToTopButton from "./BackToTopButton";
+import { assessmentGuidance } from "./assessmentGuidance";
 import "./AIRisk.css";
 
+const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
 const AIRiskIntro = () => {
-    
-    // Function to scroll to top
-    const scrollToTop = () => {
-        window.scrollTo({
-            top: 0,
-            behavior: 'smooth'
-        });
-    };
-
-    // Back to Top Button Component
-    const [showBackToTop, setShowBackToTop] = useState(false);
-
-    useEffect(() => {
-        const onScroll = () => setShowBackToTop(window.scrollY > 200);
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
-
-    const BackToTopButton = () => {
-        if (!showBackToTop) return null;
-        return (
-        <button
-            type="button"
-            onClick={scrollToTop}
-            className="air-back-to-top-button air-back-to-top-floating"
-            title="Back to top of page"
-            aria-label="Back to top"
-        >
-            ↑
-        </button>
-        );
-    };
-
     return (
         <>
             <details className="air-intro-details">
@@ -43,23 +15,43 @@ const AIRiskIntro = () => {
                 📚 AI Risk Assessment Guidance and Preparation
             </summary>
 
-            <p><i>AI Risk Management</i> is a structured approach to controlling potential threats that emerge with the use of AI technologies. It involves identifying, assessing, and mitigating risks throughout the AI system lifecycle. Current risk frameworks and approaches do not adequately address the set of risks that AI systems bring.</p>
+            <p><i>AI Risk Management:</i> {assessmentGuidance.overview}</p>
             <p>Generative AI in particular poses unique challenges and risks, including the potential for misuse, bias, misinformation, data exfiltration, and unintended consequences. Organisations must be proactive in addressing these risks through comprehensive risk management strategies.</p>
             <p><cite>Responsible AI helps align AI design, development, and uses with intended aim and values. It emphasises human centricity, social responsibility, and sustainability</cite> (NIST - paraphrased).</p>
             <p>Due to the potential impact on an organisation&apos;s reputation and operations that AI can have, AI governance is now an executive level leadership issue, not simply an operational one.</p>
+            <h4>Start here</h4>
+            <ol>
+                {assessmentGuidance.start.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+            <p>{assessmentGuidance.scope}</p>
+            <h4>Worked example: assessing a customer-service assistant</h4>
+            <p>This example illustrates a risk assessment; it is not an automatic rating or approval.</p>
+            <ul>
+                {assessmentGuidance.workedExample.map(([label, detail]) => (
+                    <li key={label}><strong>{label}:</strong> {detail}</li>
+                ))}
+            </ul>
             <div>
                 <p>Also see:</p>
                 <ul>
                     <li><em><a href="https://www.iso.org/standard/77304.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 23894:2023</a></em>{" "} Information technology — Artificial intelligence — Guidance on risk management</li>
-                    <li><em><a href="https://www.iso.org/standard/65694.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 31000:2018</a></em>{" "} Risk management — Guidelines</li>
+                    <li><em><a href="https://www.iso.org/standard/65694.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO 31000:2018</a></em>{" "} Risk management — Guidelines</li>
                     <li><em><a href="https://www.iso.org/standard/56641.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 38507:2022</a></em>{" "} Information technology — Governance of IT — Governance implications of the use of artificial intelligence by organisations</li>
                     <li><em><a href="https://www.iso.org/standard/42001" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 42001:2023</a></em>{" "} Information technology — Artificial intelligence — Management system</li>
                     <li><em><a href="https://www.iso.org/standard/42005" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 42005:2025</a></em>{" "} Information technology — Artificial intelligence (AI) — AI system impact assessment</li>
                     <li><em><a href="https://www.iso.org/standard/81118.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 5338:2023</a></em>{" "} Information technology — Artificial intelligence — AI system life cycle processes</li>
                     <li><em><a href="https://www.iso.org/standard/81120.html" target="_blank" rel="noopener noreferrer" className="air-link">ISO/IEC 5339:2024</a></em>{" "} Information technology — Artificial intelligence — Guidance for AI applications</li>
-                    <li><em><a href="https://www.nist.gov/itl/ai-risk-management-framework" target="_blank" rel="noopener noreferrer" className="air-link">NIST AI RMF</a></em>{" "} AI Risk Management Framework</li>
+                    <li><em><a href="https://www.nist.gov/itl/ai-risk-management-framework" target="_blank" rel="noopener noreferrer" className="air-link">NIST AI RMF</a></em>{" "} AI Risk Management Framework
+                        <ul>
+                            <li>NIST is updating its communications to use Super Intelligence (SI) terminology, following the Trump administration&apos;s <a href="https://www.govinfo.gov/content/pkg/FR-2026-10-02/html/2026-20321.htm" target="_blank" rel="noopener noreferrer" className="air-link">Executive Order 14434</a>. Historical documents may retain AI terminology. NIST has released a draft SI RMF 2.0.</li>
+                        </ul>
+                    </li>
                     <li><em><a href="https://www.europarl.europa.eu/thinktank/en/document/EPRS_BRI(2021)698792" target="_blank" rel="noopener noreferrer" className="air-link">EU AI Act</a></em>{" "} European Union regulation on AI</li>
-                    <li><em><a href="https://www.digital.nsw.gov.au/policy/artificial-intelligence/nsw-artificial-intelligence-assessment-framework" target="_blank" rel="noopener noreferrer" className="air-link">NSW AIAF</a></em>{" "} Artificial Intelligence Assessment Framework</li>
+                    <li><em><a href="https://www.nsw.gov.au/nsw-government/digital-nsw/strategy-policy-assurance/artificial-intelligence/ai-governance/nsw-ai-assessment-framework" target="_blank" rel="noopener noreferrer" className="air-link">NSW AIAF</a></em>{" "} Artificial Intelligence Assessment Framework
+                        <ul>
+                            <li>The public guidance is available online; the assessment platform is for NSW Government agencies. See the official guidance for registration, review and any controlled offline pathway.</li>
+                        </ul>
+                    </li>
                     <li><em><a href="https://www.forgov.qld.gov.au/information-technology/queensland-government-enterprise-architecture-qgea/qgea-directions-and-guidance/qgea-policies-standards-and-guidelines/faira-framework" target="_blank" rel="noopener noreferrer" className="air-link">FAIRA</a></em>{" "} Queensland Govt Enterprise Architecture (QGEA) Foundational artificial intelligence risk assessment framework based on Australia&apos;s AI Ethics Principles</li>
                 </ul>
                 <p>Additional resources can be found at:</p>
@@ -78,7 +70,7 @@ const AIRiskIntro = () => {
                     <li><em><a href="https://www.saif.google/secure-ai-framework" target="_blank" rel="noopener noreferrer" className="air-link">Google SAIF</a></em>{" "} Secure AI Framework</li>
                     <li><em><a href="https://www.mitre.org/news-insights/publication/sensible-regulatory-framework-ai-security" target="_blank" rel="noopener noreferrer" className="air-link">MITRE - A Sensible Regulatory Framework for AI Security</a></em>{" "} </li>
                     <li><em><a href="https://atlas.mitre.org/" target="_blank" rel="noopener noreferrer" className="air-link">MITRE Atlas</a></em>{" "} Adversarial Threat Landscape for Artificial Intelligence Systems</li>
-                    <li><em><a href="https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf" target="_blank" rel="noopener noreferrer" className="air-link">OWASP Top 10 for LLMs - 2025</a></em>{" "} OWASP Top 10 threats for Large Language Models</li>
+                    <li><em><a href="https://genai.owasp.org/#" target="_blank" rel="noopener noreferrer" className="air-link">OWASP GenAI Security Project</a></em>{" "} OWASP Top 10 threats for Large Language Models and AI Agents</li>
                 </ul>
                 
                 <h4>🧭 NIST AI RMF: Four Core Functions</h4>
@@ -88,17 +80,14 @@ const AIRiskIntro = () => {
                     <li><strong>Measure:</strong> Identified risks are assessed, analysed, or tracked</li>
                     <li><strong>Manage:</strong> Risks are prioritised and acted upon based on a projected impact</li>
                 </ul>
-                <p>NIST AI RMF characteristics of a trustworthy AI system:</p>
+                <p>NIST AI RMF 1.0 characteristics of a trustworthy AI system:</p>
                 <ul>
-                    <li><strong>Valid and Reliable:</strong> The system should perform as intended across a range of conditions, with minimal failure or inconsistency. This includes rigorous testing and validation during development and ongoing monitoring post-deployment.
-                    <ul>
+                    <li><strong>Valid and Reliable:</strong> The system should perform as intended across a range of conditions, with minimal failure or inconsistency. This includes rigorous testing and validation during development and ongoing monitoring post-deployment.</li>
                         <li><strong>Safe:</strong> AI systems must operate without causing unintentional harm. This involves anticipating and preventing behaviours that could lead to accidents or system failures.</li>
-                        <li><strong>Secure and Resilient:</strong> Systems should be robust against adversarial threats, tampering, and cyberattacks. This includes protections against data poisoning, model inversion, or unauthorized model manipulation.</li>
+                        <li><strong>Secure and Resilient:</strong> Systems should be robust against adversarial threats, tampering, and cyberattacks. This includes protections against data poisoning, model inversion, or unauthorised model manipulation.</li>
                         <li><strong>Explainable and Interpretable:</strong> Users and decision-makers must be able to interpret AI outputs and the rationale behind them. This is especially important in regulated industries or high-risk decision contexts.</li>
                         <li><strong>Privacy Enhanced:</strong> AI must respect data privacy throughout its lifecycle, incorporating methods like differential privacy, data minimisation, and secure data handling practices.</li>
                         <li><strong>Fair with Harmful Bias Managed:</strong> The system should avoid discriminatory outcomes by being tested and tuned to reduce bias across data, algorithms, and outputs.</li>
-                    </ul>
-                    </li>
                     <li><strong>Accountable and Transparent:</strong> Stakeholders should understand how decisions are made and be able to audit the system&apos;s design and outcomes. Transparency fosters accountability across the AI supply chain.</li>
                 </ul>
                 <p><em>Note:</em> Risk management should be continuous, timely, and performed throughout the AI system lifecycle dimensions. AI RMF Core functions should be carried out in a way that reflects diverse and multidisciplinary perspectives, potentially including the views of AI actors outside the organisation.</p>
@@ -113,7 +102,7 @@ const AIRiskIntro = () => {
                     <li><strong>Data governance:</strong> data quality, lineage, provenance, access, retention/deletion, PII handling (ISO/IEC 42001, 23894).</li>
                     <li><strong>Model development & TEVV:</strong> requirements, datasets, testing, bias checks, performance criteria, reproducibility (ISO/IEC 23894, 5338).</li>
                     <li><strong>Security & resilience:</strong> threat modelling, controls, monitoring, incident response, supply chain (ISO/IEC 23894; align with 27001).</li>
-                    <li><strong>Privacy-by-design:</strong> minimisation, consent, DPIA alignment, de-identification safeguards (ISO/IEC 23894, 42001).</li>
+                    <li><strong>Privacy-by-design:</strong> minimisation, appropriate notice and consent where required, DPIA alignment, de-identification safeguards (ISO/IEC 23894, 42001).</li>
                     <li><strong>Fairness & bias:</strong> metrics, mitigation strategies, and ongoing monitoring (ISO/IEC 23894).</li>
                     <li><strong>Transparency & documentation:</strong> intended use, limitations, user guidance, logs, change history (ISO/IEC 42001, 23894).</li>
                     <li><strong>Human oversight:</strong> roles, approval gates, intervention/rollback procedures (ISO/IEC 42001, 23894).</li>
@@ -143,40 +132,38 @@ const AIRiskIntro = () => {
                     <li><strong>Transparency:</strong> The use of AI will be transparent, allowing concerns to be raised and addressed. NSW GIPA Act compliant, cyber secure and ethical</li>
                     <li><strong>Accountability:</strong> Decision-making remains the responsibility of organisations and Responsible Offices</li>
                 </ul>
-                <p>The questions in the AI Risk Input form are based on the NSW AIAF with minor modifications to make it less government orientated</p>
                 
+                <h5>Australian Privacy Principles (APPs)</h5>
+                <p>{assessmentGuidance.privacy} The 13 principles cover handling of personal information, including access and correction. See <a href="https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/organisations/small-business" target="_blank" rel="noopener noreferrer">OAIC guidance on small businesses</a>.</p>
+
+                
+                <h5>Privacy Impact Assessments (PIA)</h5>                
                 <p>Multiple Australian jurisdictions advise undertaking a Privacy Impact Assessment (PIA) when developing or deploying AI systems to identify and mitigate potential privacy risks.</p>
-                <h5>Privacy Impact Assessments (PIA)</h5>
+                <p>{assessmentGuidance.automatedDecisions} See <a href="https://www.oaic.gov.au/privacy/australian-privacy-principles/australian-privacy-principles-guidelines/chapter-1-app-1-open-and-transparent-management-of-personal-information" target="_blank" rel="noopener noreferrer">OAIC APP 1 guidance</a>.</p>
+
                 <ul>
-                    <li><em>GDPR:</em> <a href="https://gdpr.eu/data-protection-impact-assessment-template/" target="_blank" rel="noopener noreferrer">🇪🇺 Data Protection Impact Assessment (DPIA)</a></li>
                     <li><em>Australian Privacy Foundation:</em> <a href="https://privacy.org.au/policies/pia/" target="_blank" rel="noopener noreferrer">Privacy Impact Assessments</a></li>
                     <li><em>Office of the Australian Information Commissioner (OAIC):</em> <a href="https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/privacy-impact-assessments" target="_blank" rel="noopener noreferrer">🇦🇺 Privacy impact assessments</a></li>
-                    <li><em>New Zealand Privacy Commissioner:</em> <a href="https://www.privacy.org.nz/responsibilities/privacy-impact-assessments/" target="_blank" rel="noopener noreferrer">🇳🇿 Privacy Impact Assessments</a></li>
-                    <li><em>Office of the Victorian Information Commissioner (OVIC):</em> <a href="https://ovic.vic.gov.au/privacy/resources-for-organisations/privacy-impact-assessment/" target="_blank" rel="noopener noreferrer">VIC - Privacy Impact Assessment Guide</a></li>
                     <li><em>Office of the Information Commissioner Queensland:</em> <a href="https://www.oic.qld.gov.au/guidelines/for-government/guidelines-privacy-principles/privacy-impact-assessments/overview-privacy-impact-assessment-process" target="_blank" rel="noopener noreferrer"> QLD - Privacy Impact Assessments</a></li>
                     <li><em>Information and Privacy Commission NSW:</em> <a href="https://www.ipc.nsw.gov.au/resources/guide-guide-privacy-impact-assessments-nsw" target="_blank" rel="noopener noreferrer">NSW - Guide to Privacy Impact Assessments</a></li>
-                    <li><em>Government of South Australia:</em> <a href="https://www.archives.sa.gov.au/managing-information/privacy-in-south-australia/privacy-impact-assessment-guideline" target="_blank" rel="noopener noreferrer">SA - Privacy Impact Assessment Guideline</a></li>
                     <li><em>Information Commissioner Northern Territory:</em> <a href="https://infocomm.nt.gov.au/resources/guidelines/5.-privacy-protection/Privacy-Privacy-Impact-Assessment.pdf" target="_blank" rel="noopener noreferrer">NT - Privacy Impact Assessment Guidelines</a></li>
+                    <li><em>Government of South Australia:</em> <a href="https://www.archives.sa.gov.au/managing-information/privacy-in-south-australia/privacy-impact-assessment-guideline" target="_blank" rel="noopener noreferrer">SA - Privacy Impact Assessment Guideline</a></li>
+                    <li><em>Office of the Victorian Information Commissioner (OVIC):</em> <a href="https://ovic.vic.gov.au/privacy/resources-for-organisations/privacy-impact-assessment/" target="_blank" rel="noopener noreferrer">VIC - Privacy Impact Assessment Guide</a></li>
+                    <li><em>Office of the Information Commissioner Western Australia:</em> <a href="https://www.wa.gov.au/organisation/office-of-the-information-commissioner/privacy-impact-assessment-pias" target="_blank" rel="noopener noreferrer">WA - Privacy Impact Assessments</a></li>
+                </ul>
+                <p>Tasmania refers back to OAIC for Privacy Impact Assessments.</p>
+                <p>Also see:</p>
+                <ul>
+                    <li><em>GDPR:</em> <a href="https://gdpr.eu/data-protection-impact-assessment-template/" target="_blank" rel="noopener noreferrer">🇪🇺 Data Protection Impact Assessment (DPIA)</a></li>
+                    <li><em>New Zealand Privacy Commissioner:</em> <a href="https://www.privacy.org.nz/responsibilities/privacy-impact-assessments/" target="_blank" rel="noopener noreferrer">🇳🇿 Privacy Impact Assessments</a></li>
                 </ul>
 
                 <h4>🇪🇺 EU AI Act</h4>
-                <p>Key features:</p>
-                <ul>
-                    <li>Risk based classification of AI systems:
-                    <ul>
-                        <li><strong>Unacceptable Risk:</strong> Prohibited (e.g., cognitive behavioural manipulation, social scoring, real-time biometric surveillance)</li>
-                        <li><strong>High Risk:</strong> Extensive compliance requirements such as risk controls, technical documentation, audits, registration (e.g., recruitment AI, credit scoring, medical, law, education, critical infrastructure)</li>
-                        <li><strong>Limited Risk:</strong> Minimal compliance requirements such as transparency obligations (e.g., chatbots, content generators, basic deepfakes)</li>
-                        <li><strong>Minimal Risk:</strong> Unregulated (e.g., AI-enabled video games, spam filters, basic analytics)</li>
-                    </ul>
-                    </li>
-                    <li>People interacting with AI systems and AI generated content should be informed about the use of AI and its implications.</li>
-                    <li>Prohibition of certain AI practices deemed to pose unacceptable risks - e.g., social scoring by governments, real-time biometric identification in public spaces.</li>
-                    <li>Strict requirements for high-risk AI systems, including risk assessments, data governance, transparency, and human oversight.</li>
-                    <li>Creation of a European AI Board to facilitate implementation and enforcement of the regulation and to drive standards.</li>
-                </ul>
+                <p>{assessmentGuidance.eu} Check applicability and duties with qualified advisers; category labels used in this tool are not EU legal classifications.</p>
+                <p>{assessmentGuidance.euTimeline} <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act" target="_blank" rel="noopener noreferrer">Official EU AI Act timeline</a>.</p>
 
                 <h4>🔄 Framework Comparison and Alignment</h4>
+                <p>This thematic comparison is illustrative, not a clause-by-clause equivalence or compliance checklist; duties vary by jurisdiction, role and application date.</p>
                 <div className="air-framework-comparison-table-wrapper">
                     <div className="air-framework-comparison-table-scroll">
                         <table className="air-framework-comparison-table">
@@ -257,9 +244,9 @@ const AIRiskIntro = () => {
                                 </tr>
                                 <tr>
                                     <td className="air-ai-risk-level-table-cell"><strong>Govern Function</strong><br/>Culture of risk management</td>
-                                    <td className="air-ai-risk-level-table-cell"><strong>Risk Governance</strong><br/>Integrate AI risk into organizational governance</td>
+                                    <td className="air-ai-risk-level-table-cell"><strong>Risk Governance</strong><br/>Integrate AI risk into organisational governance</td>
                                     <td className="air-ai-risk-level-table-cell"><strong>Management System</strong><br/>Systematic governance framework for AI</td>
-                                    <td className="air-ai-risk-level-table-cell"><strong>Governance Impact</strong><br/>Assess organizational governance structures</td>
+                                    <td className="air-ai-risk-level-table-cell"><strong>Governance Impact</strong><br/>Assess organisational governance structures</td>
                                     <td className="air-ai-risk-level-table-cell"><strong>European AI Board</strong><br/>Governance and enforcement structure</td>
                                     <td className="air-ai-risk-level-table-cell"><strong>Human-centred Values</strong><br/>Respect human rights and autonomy</td>
                                     <td className="air-ai-risk-level-table-cell"><strong>Transparency</strong><br/>NSW GIPA Act compliant, cyber secure and ethical</td>
@@ -278,7 +265,7 @@ const AIRiskIntro = () => {
                         <p></p>
                     </div>
                 </div>
-                <p><em>Note:</em> While these frameworks use different terminology and approaches, they share common objectives around ensuring AI systems are safe, fair, transparent, accountable, and beneficial to society. Organizations should consider how these frameworks complement each other when developing AI governance strategies.</p>
+                <p><em>Note:</em> While these frameworks use different terminology and approaches, they share common objectives around ensuring AI systems are safe, fair, transparent, accountable, and beneficial to society. Organisations should consider how these frameworks complement each other when developing AI governance strategies.</p>
 
                 <details>
                     <summary className="air-intro-summary">
@@ -294,7 +281,7 @@ const AIRiskIntro = () => {
                             </li>
                             <li><strong>Lack of Transparency:</strong> Many AI models operate as &quot;black boxes,&quot; making it difficult to understand their decision-making processes and increasing the risk of unintended consequences.
                                 <ul>
-                                    <li><strong>Mitigation:</strong> Explainable AI, interpretable models, visualization tools, clear documentation, stakeholder communication.</li>
+                                    <li><strong>Mitigation:</strong> Explainable AI, interpretable models, visualisation tools, clear documentation, stakeholder communication.</li>
                                 </ul>
                             </li>
                             <li><strong>Data Privacy:</strong> AI systems often require large amounts of data, raising concerns about the privacy and security of sensitive information.
@@ -336,8 +323,8 @@ const AIRiskIntro = () => {
                             <li><strong>Monitoring for Unintended Consequences:</strong> Track for emergent behaviours, misuse, or negative societal impacts over time.</li>
                             <li><strong>Interoperability & Integration:</strong> Consider how AI systems interact with existing IT infrastructure and other AI systems.</li>
                             <li><strong>End-of-Life Planning:</strong> Define processes for decommissioning AI systems, data retention, and knowledge transfer.</li>
-                            <li><strong>User Consent & Awareness:</strong> Ensure users are informed when interacting with AI and consent to data usage.</li>
-                            <li><strong>Localization & Cultural Sensitivity:</strong> Adapt AI systems for different languages, regions, and cultural contexts.</li>
+                            <li><strong>User Consent & Awareness:</strong> Inform users where appropriate or required and obtain valid consent where applicable; privacy obligations depend on the circumstances and jurisdiction.</li>
+                            <li><strong>Localisation & Cultural Sensitivity:</strong> Adapt AI systems for different languages, regions, and cultural contexts.</li>
                             <li><strong>Accessibility:</strong> Ensure AI systems are usable by people with disabilities.</li>
                             <li><strong>Reproducibility:</strong> Ensure AI models and results can be consistently reproduced.</li>
                             <li><strong>Stochasticity:</strong> Address the inherent randomness in AI model outputs and its implications for reliability and trust.</li>
@@ -347,6 +334,11 @@ const AIRiskIntro = () => {
                             <li><strong>Embedded Risks:</strong> Consider risks related to using AI embedded within other applications or services.</li>
                             <li><strong>Trust Risks:</strong> Assess risks related to user trust in AI systems, including transparency, reliability, and ethical considerations.</li>
                             <li><strong>Capability Risks:</strong> Evaluate risks related to the expectations vs the limitations and capabilities of AI systems, including performance, scalability, and adaptability.</li>
+                        </ul>
+                        <h4>AI agents and tools</h4>
+                        <p>{assessmentGuidance.agents}</p>
+                        <ul>
+                            {assessmentGuidance.agentControls.map((control) => <li key={control}>{control}</li>)}
                         </ul>
 
                         <h4>🕵️‍♂️ Most Common AI Risk Management Challenges</h4>
@@ -394,7 +386,7 @@ const AIRiskIntro = () => {
                             <li>Conduct risk assessments for each AI system in BOM</li>
                             <li>Identify impacts to individuals, groups, systems, organisation, environment</li>
                             <li>Assess impact and likelihood of each risk</li>
-                            <li>Classify and tier (low, medium, high) by risk, considering:</li>
+                            <li>Classify and tier (low, medium, high) by risk, considering:
                             <ul>
                                 <li><strong>Data privacy and sensitivity:</strong> data classification, including in aggregate and inferred</li>
                                 <li><strong>Decision consequences:</strong> on individuals, groups, systems, environment, or company</li>
@@ -405,6 +397,7 @@ const AIRiskIntro = () => {
                                 <li><strong>Objective and value alignment:</strong> alignment of AI system objectives with organisational values and goals</li>
                                 <li><strong>Explainability and transparency:</strong> ability to explain AI decisions and maintain transparency for stakeholders</li>
                             </ul>
+                            </li>
                             <li>Adversarial testing and threat modelling</li>
                             <li>Fairness and bias audits</li>
                             <li>Rank priorities using qualitative/quantitative analysis</li>
@@ -416,68 +409,21 @@ const AIRiskIntro = () => {
                         <ul>
                             <li>Assess current state of AI risk management practices</li>
                             <li>Define target maturity levels</li>
-                            <ul>
-                                <li><a href="https://www.gartner.com/smarterwithgartner/the-cios-guide-to-artificial-intelligence" target="_blank" rel="noopener noreferrer">Gartner</a></li>
-                                <ul>
-                                    <li><strong>Level 1 Awareness:</strong> Early AI interest with risk of overhyping. Conversations about AI are happening, but not in a strategic way, and no pilot projects or experiments are taking place.</li>
-                                    <li><strong>Level 2 Active:</strong> AI experimentation, mostly in a data science context. AI is appearing in proofs of concept and possibly pilot projects. Meetings about AI focus on knowledge sharing and the beginnings of standardization conversations.</li>
-                                    <li><strong>Level 3 Operational:</strong> AI in production, creating value by e.g., process optimisation or product/service innovations. At least one AI project has moved to production and best practices, and experts and technology are accessible to the enterprise. AI has an executive sponsor and a dedicated budget.</li>
-                                    <li><strong>Level 4 Systematic:</strong> AI is pervasively used for digital process and chain transformation, and disruptive new digital business models. All new digital projects at least consider AI, and new products and services have embedded AI. Employees in process and application design understand the technology. AI-powered applications interact productively within the organisation and across the business ecosystem.</li>
-                                    <li><strong>Level 5 Transformational:</strong> AI is part of the business DNA</li>
-                                </ul>
-                                <li><a href="https://www.microsoft.com/en-us/research/publication/responsible-ai-maturity-model/" target="_blank" rel="noopener noreferrer">Microsoft</a></li>
-                                <ul>
-                                    <li><strong>Level 1 Latent:</strong> Responsible AI (RAI) is not used in decision making, and there is little awareness of its importance.</li>
-                                    <li><strong>Level 2 Emerging:</strong> RAI is not used in decision making, what RAI work there is, is driven by a few passionate individuals</li>
-                                    <li><strong>Level 3 Developing:</strong> RAI is encouraged but not incentivised, RAI is driven by a few passionate teams in the organisation</li>
-                                    <li><strong>Level 4 Realising:</strong> RAI is valued, prioritised, and resourced. Some teams have RAI in their KPIs and management recognition</li>
-                                    <li><strong>Level 5 Leading:</strong> RAI is business as usual and required across all AI systems, with AI teams incentivised to prioritise RAI</li>
-                                </ul>
-                                <li><a href="https://www.ibm.com/downloads/documents/us-en/107a02e948c8f48d" target="_blank" rel="noopener noreferrer">IBM</a></li>
-                                <ul>
-                                    <li><strong>Silver:</strong> discovery of what AI is, how it impacts business and enhances user experience, but is not mission critical</li>
-                                    <li><strong>Gold:</strong> AI delivers a meaningful business outcome to users without having to involve data scientists</li>
-                                    <li><strong>Platinum:</strong> AI is a market differentiator and is part of mission-critical workflows with strong and automated data management and data governance measures in place</li>
-                                </ul>
-                                <li><a href="https://s3.amazonaws.com/external_clips/3430107/AI-Maturity-Framework_White-Paper_EN.pdf" target="_blank" rel="noopener noreferrer">Element<sup>AI</sup></a></li>
-                                <ul>
-                                    <li><strong>Stage 1 Exploring:</strong> Exploring what AI is and what it can bring to your organisation. The organisation does not yet have an AI model or solution in production.</li>
-                                    <li><strong>Stage 2 Experimenting:</strong> Experimenting with Proofs of Concept (POCs) and pilots. The organisation is trying to put AI into production and can do so in limited ways.</li>
-                                    <li><strong>Stage 3 Formalising:</strong> Moving from POC/pilot to an AI solution in production. Putting AI solutions into production still requires significant organisational work at this stage.</li>
-                                    <li><strong>Stage 4 Optimising:</strong> Scaling AI solution deployments efficiently as the number of deployed AI models increases. The organisation is approaching a factory of model production.</li>
-                                    <li><strong>Stage 5 Transforming:</strong> Transforming the organisation itself through the use of AI. The organisation uses AI in how it operates across many critical areas of the business.</li>
-                                </ul>
-                                <li><a href="https://www.bcg.com/publications/2021/the-four-stages-of-responsible-ai-maturity" target="_blank" rel="noopener noreferrer">Boston Consulting Group</a></li>
-                                <ul>
-                                    <li><strong>Stage 1 Lagging:</strong> Starting to implement a RAI program, with a focus on data and privacy</li>
-                                    <li><strong>Stage 2 Developing:</strong> Expanding across the remaining RAI dimensions and initiating RAI policies</li>
-                                    <li><strong>Stage 3 Advanced:</strong> Improving data and privacy, but lagging behind on human-related advances</li>
-                                    <li><strong>Stage 4 Leading:</strong> Performing at a high level across all RAI dimensions</li>
-                                </ul>
-                                <li><a href="https://www.salesforceairesearch.com/static/ethics/EthicalAIMaturityModel.pdf" target="_blank" rel="noopener noreferrer">Salesforce</a></li>
-                                <ul>
-                                    <li><strong>Ad hoc:</strong> No formal AI ethics practices in place, but individuals are exploring ethical considerations</li>
-                                    <li><strong>Organised and Repeatable:</strong> Executive buy-in and developing culture where Responsible AI practices are rewarded</li>
-                                    <li><strong>Managed and Sustainable:</strong> Widespread training on AI ethics and responsible AI practices, with ethics checkpoints throughout the product lifecycle</li>
-                                    <li><strong>Optimised and Innovative:</strong> End to end ethics by design</li>
-                                </ul>
-                            </ul>
+                            <li>
+                                <details>
+                                    <summary>Compare maturity models (optional)</summary>
+                                    <p>These models use different scales and purposes. Compare governance, data, people and operational practices against the model you select; maturity does not itself establish safety or compliance.</p>
+                                    <ul>
+                                        <li><a href="https://www.microsoft.com/en-us/research/publication/responsible-ai-maturity-model/" target="_blank" rel="noopener noreferrer">Microsoft responsible AI maturity model</a></li>
+                                        <li><a href="https://www.ibm.com/downloads/documents/us-en/107a02e948c8f48d" target="_blank" rel="noopener noreferrer">IBM AI maturity resources</a></li>
+                                        <li><a href="https://www.bcg.com/publications/2021/the-four-stages-of-responsible-ai-maturity" target="_blank" rel="noopener noreferrer">BCG responsible AI maturity stages</a></li>
+                                        <li><a href="https://www.salesforceairesearch.com/static/ethics/EthicalAIMaturityModel.pdf" target="_blank" rel="noopener noreferrer">Salesforce ethical AI maturity model</a></li>
+                                    </ul>
+                                </details>
+                            </li>
                             <li>Identify gaps and improvement areas</li>
-                            <li>Develop roadmap for maturity enhancement</li>
-                            <ul>
-                                <li>Element<sup>AI</sup> identifies 5 key areas across which AI maturity should be assessed:</li>
-                                <ul>
-                                    <li><strong>Strategy:</strong> Organizational vision and roadmap to sustain forward momentum for AI.</li>
-                                    <li><strong>Data:</strong> Digital sources of truth for training, running and improving AI.</li>
-                                    <li><strong>Technology:</strong> Tools, infrastructure and workflows for powering AI across the solution lifecycle.</li>
-                                    <li><strong>People:</strong> Roles, skills and measures of success to work smarter with AI.</li>
-                                    <li><strong>Governance:</strong> Policies, processes, and structures to ensure responsible and safe AI.</li>
-                                </ul>
-                            </ul>
-                            <li>Establish training for stakeholders (engineers: risk modelling, business: AI literacy, executives: strategic oversight)</li>
-                            <ul>
-                                <li>See NIST AI RMF for a comprehensive list of actors and their roles in AI.</li>
-                            </ul>
+                            <li>Develop a roadmap covering strategy, data, technology, people and governance.</li>
+                            <li>Establish training for stakeholders; see NIST AI RMF for actors and roles.</li>
                         </ul>
                     </li>
                     <li><strong>🔄 Align Framework Across AI Lifecycle</strong>
@@ -509,64 +455,15 @@ const AIRiskIntro = () => {
 
                 <details>
                     <summary className="air-intro-summary">
-                    📚 Cautionary Tales - some real-world AI use-cases:
+                    📚 Cautionary examples and simulated research
                     </summary>                
                     <div className="air-intro-card-container">
-                        <p>Also see: <a href="https://incidentdatabase.ai/" target="_blank" rel="noopener noreferrer" className="air-link">AI Incident Database, with over 3,000 reports of harmful AI incidents</a></p>
                         <ul>
-                            <li><strong>Data Privacy & Security</strong>
-                                <ul>
-                                    <li>Samsung ChatGPT data leak: Engineers used ChatGPT to debug code, pasting sensitive data including proprietary semiconductor designs, into the chat, not realising that their inputs could be used to train future models</li>
-                                    <li>Amazon&apos;s Ring: The home security company&apos;s partnerships with law enforcement raised concerns about surveillance and privacy, as well as the potential for abuse of the technology</li>
-                                    <li>Clearview AI: The facial recognition company faced backlash for its controversial practices, including scraping images from social media without consent, raising ethical concerns about privacy and surveillance</li>
-                                </ul>
-                            </li>
-                            <li><strong>Legal & Liability</strong>
-                                <ul>
-                                    <li>Air Canada Chatbot liability: A chatbot promised a discount to a customer that the airline refused to honour. Courts found the airline liable for the chatbot&apos;s actions</li>
-                                    <li>Australia&apos;s Robo-debt scheme: The automated system used by the government to identify welfare fraud was found to be deeply flawed, leading to wrongful debt notices being sent to thousands of citizens</li>
-                                </ul>
-                            </li>
-                            <li><strong>Security & Safety</strong>
-                                <ul>
-                                    <li>OpenAI&apos;s Codex: The AI model was found to generate code with security vulnerabilities, prompting discussions about the need for better safety measures in AI-assisted development</li>
-                                    <li>Various chatbots have suggested harmful or inappropriate content, including recommending self-harm and violence, raising concerns about the potential for AI to perpetuate biases and misinformation</li>
-                                    <li>IBM Watson for Oncology: The AI system was found to recommend unsafe and incorrect treatment options for cancer patients, highlighting the risks of relying on AI in high-stakes medical decisions</li>
-                                </ul>
-                            </li>
-                            <li><strong>Bias, Fairness & Ethics</strong>
-                                <ul>
-                                    <li>AI systems have been found to exhibit biased behaviour, reflecting and amplifying societal biases present in their training data</li>
-                                    <li>AI models have been shown to produce harmful content, including hate speech and misinformation, raising ethical concerns about their deployment</li>
-                                    <li>Google DeepMind&apos;s Gemini AI: Concerns were raised about the potential for the AI to generate biased or harmful content after Gemini created historically inaccurate images, leading to calls for stricter oversight and governance</li>
-                                    <li>OpenAI&apos;s DALL-E: The image generation model was found to produce biased or inappropriate content, leading to discussions about the need for better content moderation and ethical guidelines</li>
-                                    <li>Amazon&apos;s AI recruiting tool: The system was found to be biased against women, leading to its discontinuation</li>
-                                    <li>Face recognition technology has been criticised for only being accurate for certain demographics, leading to concerns about bias and fairness in AI systems</li>
-                                    <li>Microsoft&apos;s facial recognition technology: The company faced criticism for the accuracy and bias of its facial recognition systems, particularly in identifying people of colour</li>
-                                    <li>Concerns of use of AI in education by students and faculty regarding academic integrity and the potential for bias in AI-driven tools</li>
-                                </ul>
-                            </li>
-                            <li><strong>Content Moderation & Misinformation</strong>
-                                <ul>
-                                    <li>AI-generated deepfakes have been used to create realistic but fake videos and images, leading to concerns about the potential for AI to be used for malicious purposes such as misinformation and fraud and posing risks to democracy</li>
-                                    <li>Facebook&apos;s AI-driven content moderation: The system was criticized for its inability to effectively identify and remove hate speech and misinformation, leading to calls for greater transparency and accountability</li>
-                                    <li>X (formerly Twitter): The platform has faced criticism for its moderating of AI-generated content, raising concerns about the spread of misinformation and the potential for harmful content to go unchecked or being amplified</li>
-                                    <li>Grok: The AI chatbot faced backlash for generating misleading information and conspiracy theories, prompting discussions about the need for better content moderation and fact-checking</li>
-                                    <li>Microsoft&apos;s Tay: The AI chatbot was quickly shut down after it began generating offensive tweets, highlighting the risks of unmonitored AI systems</li>
-                                    <li>Robert F Kennedy Jr&apos;s MAHA report seemingly generated by AI with hallucinated fake citations</li>
-                                    <li>Deloitte Report for the Australian Government purportedly found to have contained AI generated citations and fabricated legal quotes</li>
-                                </ul>
-                            </li>
-                            <li><strong>Inclusivity & Accessibility</strong>
-                                <ul>
-                                    <li>Apple&apos;s Siri: The virtual assistant was found to have difficulty recognizing and responding to diverse accents and dialects, raising concerns about inclusivity in AI systems</li>
-                                    <li>Amazon&apos;s Alexa: Similar to Siri, Alexa has faced criticism for its performance with various accents and dialects, highlighting the need for more inclusive AI training data</li>
-                                    <li>AI-powered hiring tools have been criticized for perpetuating biases and discrimination, leading to concerns about fairness and inclusivity in the hiring process</li>
-                                    <li>AI systems have been found to be less accessible to people with disabilities, raising concerns about inclusivity and equal access to technology</li>
-                                    <li>Economic disparities in access to AI technology and resources have raised concerns about widening inequality and the digital divide</li>
-                                </ul>
-                            </li>
+                            {assessmentGuidance.examples.map(({ label, detail, source, sourceLabel }) => (
+                                <li key={label}><strong>{label}:</strong> {detail} <a href={source} target="_blank" rel="noopener noreferrer">{sourceLabel}</a>.</li>
+                            ))}
                         </ul>
+                        <p>For more reports, see the <a href="https://incidentdatabase.ai/" target="_blank" rel="noopener noreferrer">AI Incident Database</a>; verify reports against original sources.</p>
                     </div>
                 </details>
                 <h4>❓Questions to consider in selecting and deploying AI systems:</h4>
@@ -623,107 +520,20 @@ const AIRiskIntro = () => {
                         </ul>
                     </li>
                 </ul>
-                <h4>🏷️NSW AIAF Risk Levels</h4>
-                <div className="air-ai-risk-level-table-wrapper">
-                    <div className="air-ai-risk-level-table-scroll">
-                        <table className="air-ai-risk-level-table">
-                            <thead>
-                                <tr>
-                                    <th className="air-ai-risk-level-table-header" rowSpan="2">&nbsp;</th>
-                                    <th style={{backgroundColor: '#747474', color: 'white'}} className="air-ai-risk-level-table-header">None</th>
-                                    <th style={{backgroundColor: '#00B050', color: 'white'}} className="air-ai-risk-level-table-header">Low Risk</th>
-                                    <th style={{backgroundColor: '#C88B04', color: 'white'}} className="air-ai-risk-level-table-header">Mid-range Risk</th>
-                                    <th style={{backgroundColor: '#E97132', color: 'white'}} className="air-ai-risk-level-table-header">High Risk</th>
-                                    <th style={{backgroundColor: '#D7153A', color: 'white'}} className="air-ai-risk-level-table-header">Very High Risk</th>
-                                </tr>
-                                <tr>
-                                    <th style={{backgroundColor: '#B2B2B2', color: 'black'}} className="air-ai-risk-level-table-header">Negligible, or N/A Risk</th>
-                                    <th style={{backgroundColor: '#A8E6A3', color: 'black'}} className="air-ai-risk-level-table-header">Reversible with negligible consequences</th>
-                                    <th style={{backgroundColor: '#F6D7A7', color: 'black'}} className="air-ai-risk-level-table-header">Reversible with moderate consequences</th>
-                                    <th style={{backgroundColor: '#FFD2B8', color: 'black'}} className="air-ai-risk-level-table-header">Reversible with significant consequences</th>
-                                    <th style={{backgroundColor: '#F7A6B3', color: 'black'}} className="air-ai-risk-level-table-header">Significant or irreversible consequences</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td className="air-ai-risk-level-table-cell"><strong>Definition</strong></td>
-                                    <td className="air-ai-risk-level-table-cell">AI systems or applications that have no, or extremely minimal risk associated with their use, or where the concept of risk is not applicable due to the nature of the AI system or its intended purpose. </td>
-                                    <td className="air-ai-risk-level-table-cell">AI systems or applications that, if they malfunction or produce unintended outcomes, can be easily reversed or corrected without causing any harm or damage. </td>
-                                    <td className="air-ai-risk-level-table-cell">AI systems or applications that, if they malfunction or produce unintended outcomes, can be reversed or corrected, but may cause moderate inconvenience, disruption, or harm. </td>
-                                    <td className="air-ai-risk-level-table-cell">AI systems or applications that, if they malfunction or produce unintended outcomes, can be reversed or corrected, but may cause significant financial losses, reputational damage, harm to the environment, individuals, or society.</td>
-                                    <td className="air-ai-risk-level-table-cell">AI systems or applications that, if they malfunction or produce unintended outcomes, may cause catastrophic, irreversible consequences for individuals, societies, or the environment.</td>
-                                </tr>
-                                <tr>
-                                    <td className="air-ai-risk-level-table-cell"><strong>Consequences</strong></td>
-                                    <td className="air-ai-risk-level-table-cell">The potential consequences of an AI system in this category are either non-existent or so insignificant that they can be safely disregarded.</td>
-                                    <td className="air-ai-risk-level-table-cell">The potential consequences of a low-risk AI system are minimal and do not cause any harm on individuals, organisations, or society.</td>
-                                    <td className="air-ai-risk-level-table-cell">The potential consequences of a mid-range risk AI system are more noticeable and may have a temporary impact on individuals, organisations, or specific domains.</td>
-                                    <td className="air-ai-risk-level-table-cell">The potential consequences of a high-risk AI system are substantial and may have a lasting impact on individuals, organisations, or entire industries.</td>
-                                    <td className="air-ai-risk-level-table-cell">The potential consequences of a very high-risk AI system are severe and may have permanent and irreversible implications.</td>
-                                </tr>
-                                <tr>
-                                    <td className="air-ai-risk-level-table-cell"><strong>Examples</strong></td>
-                                    <td className="air-ai-risk-level-table-cell">
-                                        <ul>
-                                            <li>Noise suppression on audio calls</li>
-                                            <li>Image resolution enhancements</li>
-                                            <li>Grammer and spell checking</li>
-                                            <li>Text summarisation of non-sensitive content</li>
-                                            <li>Search functions in browsers</li>
-                                            <li>Analytics report</li>
-                                        </ul>
-                                    </td>
-                                    <td className="air-ai-risk-level-table-cell">
-                                        <ul>
-                                            <li>Anomaly detection software</li>
-                                            <li>Email spam filters</li>
-                                            <li>Document classification and tagging</li>
-                                            <li>Photo organising</li>
-                                            <li>Non-critical content translation</li>
-                                            <li>Voice assistance for basic tasks, i.e. Automated phone menu</li>
-                                        </ul>
-                                    </td>
-                                    <td className="air-ai-risk-level-table-cell">
-                                        <ul>
-                                            <li>Customer service chatbots</li>
-                                            <li>Recommendation systems</li>
-                                            <li>Language translation tools</li>
-                                            <li>Content curation</li>
-                                            <li>Predictive maintenance</li>
-                                            <li>Natural language processing of gov documents.</li>
-                                        </ul>
-                                    </td>
-                                    <td className="air-ai-risk-level-table-cell">
-                                        <ul>
-                                            <li>Facial recognition systems</li>
-                                            <li>AI powered hiring and recruitment</li>
-                                            <li>Autonomous emergency response system</li>
-                                            <li>Autonomous tram with human oversight</li>
-                                            <li>Healthcare decision support systems</li>
-                                            <li>Adaptive learning system</li>
-                                        </ul>
-                                    </td>
-                                    <td className="air-ai-risk-level-table-cell">
-                                        <ul>
-                                            <li>Autonomous benefits eligibility  without human oversight</li>
-                                            <li>Self-driving cars</li>
-                                            <li>Predictive reoffending</li>
-                                            <li>Medical diagnosis without oversight</li>
-                                            <li>Autonomous AI systems on critical infrastructure (i.e. energy)</li>
-                                        </ul>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <p></p>
-                    </div>
-                </div>
+                <h4>🏷️ Interpreting risk levels</h4>
+                <p>{assessmentGuidance.risk}</p>
+                <p>{assessmentGuidance.unknown}</p>
+                <ul>
+                    {assessmentGuidance.riskLevels.map(([level, description]) => (
+                        <li key={level}><strong>{level}:</strong> {description}</li>
+                    ))}
+                </ul>
             </div>
             <p><b>Disclaimer:</b> The information provided here is for general informational purposes only and will require adaptation for specific businesses and maturity capabilities and is not intended as legal advice. 
             Please consult with a qualified legal professional for specific legal advice tailored to your situation.</p>
             <hr />
             </details>
-            <BackToTopButton />
+            <BackToTopButton onClick={scrollToTop} title="Back to top of page" />
         </>
     );
 };

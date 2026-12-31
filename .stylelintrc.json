@@ -1,9 +1,13 @@
 {
   "extends": "stylelint-config-standard",
-  "ignoreFiles": ["build/**/*.css", "dist/**/*.css"],
+  "ignoreFiles": ["build/**/*.css", "dist/**/*.css", "playwright-report/**/*.css", "test-results/**/*.css"],
   "rules": {
     "selector-class-pattern": null,
     "custom-property-pattern": null,
-    "no-descending-specificity": null
+    "no-descending-specificity": null,
+    "media-feature-range-notation": "prefix",
+    "color-function-notation": "legacy",
+    "color-function-alias-notation": null,
+    "alpha-value-notation": "number"
   }
 }

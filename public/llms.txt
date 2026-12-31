@@ -1,0 +1,16 @@
+# SC3 AI Risk Assessment
+
+> An independent, browser-based tool for assessing AI risks and exporting assessments to Excel.
+
+The tool provides guidance and a form for recording AI use cases, risks, impacts, controls and accountability. Its questions are adapted from the NSW AI Assessment Framework, but it is not the official NSW assessment or a substitute for required registration, assessment or approvals.
+
+The guidance is general information, not legal advice. Risk ratings depend on the context and the organisation's methodology.
+
+## Resources
+
+- [Project repository](https://github.com/AndyArch11/sc3-AIRisk): Source code, documentation and development instructions.
+- [NSW AI Assessment Framework](https://www.nsw.gov.au/nsw-government/digital-nsw/strategy-policy-assurance/artificial-intelligence/ai-governance/nsw-ai-assessment-framework): Official NSW Government guidance and requirements.
+
+## Contact
+
+- [Email](mailto:hello@sc3.com.au)

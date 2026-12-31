@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import "./AIRisk.css";
 import { RiskLevelUtils } from "./AIRiskForm";
+import { getAnswerStatus } from "./assessmentStatus";
 
 // Tooltip functionality
 const addTooltipListeners = () => {
@@ -31,7 +32,7 @@ const addTooltipListeners = () => {
       segment._moveTooltip = moveTooltip; // Store reference for cleanup
     });
     
-    segment.addEventListener('mouseleave', (e) => {
+    segment.addEventListener('mouseleave', () => {
       const tooltip = document.querySelector('.air-report-tooltip');
       if (tooltip) {
         tooltip.remove();
@@ -107,14 +108,14 @@ const ProjectPhaseDonut = ({ entries }) => {
     
     cumulativePercentage += percentage;
     
-    const colors = [
+    const colours = [
       '#003366', '#0099cc', '#388e3c', '#fbc02d', '#ff6f00', 
       '#7b1fa2', '#00695c', '#303f9f', '#c62828', '#455a64'
     ];
     
     return {
       path: pathData,
-      color: colors[index % colors.length],
+      color: colours[index % colours.length],
       phase,
       count,
       percentage: Math.round(percentage * 10) / 10
@@ -124,8 +125,8 @@ const ProjectPhaseDonut = ({ entries }) => {
   return (
     <div className="air-report-donut-wrapper">
       <svg width="200" height="200" viewBox="0 0 200 200">
-        {segments.map((segment, index) => (
-          <g key={index}>
+        {segments.map((segment) => (
+          <g key={segment.phase}>
             <path
               d={segment.path}
               fill={segment.color}
@@ -139,10 +140,10 @@ const ProjectPhaseDonut = ({ entries }) => {
         </text>
       </svg>
       <div className="air-report-donut-legend">
-        {segments.map((segment, index) => (
-          <div key={index} className="air-report-legend-item">
+        {segments.map((segment) => (
+          <div key={segment.phase} className="air-report-legend-item">
             <div 
-              className="air-report-legend-color" 
+              className="air-report-legend-colour" 
               style={{ backgroundColor: segment.color }}
             ></div>
             <span className="air-report-legend-text">
@@ -156,10 +157,10 @@ const ProjectPhaseDonut = ({ entries }) => {
 };
 
 // Risk Level Donut Chart Component
-const RiskLevelDonut = ({ riskDistribution, getRiskLevelText, getRiskLevelClass }) => {
+const RiskLevelDonut = ({ riskDistribution, getRiskLevelText }) => {
   // Filter out zero counts and calculate distribution
   const filteredDistribution = Object.entries(riskDistribution)
-    .filter(([_, count]) => count > 0)
+    .filter(([, count]) => count > 0)
     .map(([level, count]) => ({ level: parseInt(level), count }))
     .sort((a, b) => b.level - a.level); // Sort by risk level descending
 
@@ -167,7 +168,7 @@ const RiskLevelDonut = ({ riskDistribution, getRiskLevelText, getRiskLevelClass 
   
   // Generate donut segments
   let cumulativePercentage = 0;
-  const segments = filteredDistribution.map((item, index) => {
+  const segments = filteredDistribution.map((item) => {
     const percentage = (item.count / total) * 100;
     const startAngle = cumulativePercentage * 3.6;
     const endAngle = (cumulativePercentage + percentage) * 3.6;
@@ -218,19 +219,19 @@ const RiskLevelDonut = ({ riskDistribution, getRiskLevelText, getRiskLevelClass 
     
     cumulativePercentage += percentage;
     
-    // Risk level colors
-    const riskColors = {
+    // Risk level colours
+    const riskColours = {
       6: '#c62828', // Very High - Red
       5: '#ff6f00', // High - Orange  
       4: '#fbc02d', // Mid-range - Yellow
       3: '#388e3c', // Low - Green
       2: '#00695c', // Very Low - Teal
-      1: '#757575'  // N/A - Gray
+      1: '#757575'  // N/A - Grey
     };
     
     return {
       path: pathData,
-      color: riskColors[item.level] || '#757575',
+      color: riskColours[item.level] || '#757575',
       level: item.level,
       count: item.count,
       percentage: Math.round(percentage * 10) / 10,
@@ -241,8 +242,8 @@ const RiskLevelDonut = ({ riskDistribution, getRiskLevelText, getRiskLevelClass 
   return (
     <div className="air-report-donut-wrapper">
       <svg width="200" height="200" viewBox="0 0 200 200">
-        {segments.map((segment, index) => (
-          <g key={index}>
+        {segments.map((segment) => (
+          <g key={segment.level}>
             <path
               d={segment.path}
               fill={segment.color}
@@ -256,10 +257,10 @@ const RiskLevelDonut = ({ riskDistribution, getRiskLevelText, getRiskLevelClass 
         </text>
       </svg>
       <div className="air-report-donut-legend">
-        {segments.map((segment, index) => (
-          <div key={index} className="air-report-legend-item">
+        {segments.map((segment) => (
+          <div key={segment.level} className="air-report-legend-item">
             <div 
-              className="air-report-legend-color" 
+              className="air-report-legend-colour" 
               style={{ backgroundColor: segment.color }}
             ></div>
             <span className="air-report-legend-text">
@@ -314,6 +315,7 @@ const AIRiskReport = ({ entries = [] }) => {
     let totalAllFields = 0;
     let completedAllFields = 0;
     let maxRiskLevel = 0;
+    const answerStatuses = { unanswered: 0, ambiguous: 0, unknown: 0, na: 0, 'na-missing-reason': 0, rated: 0 };
     const riskDistribution = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
     
     // Get field groups by section from centralised utility (now ordered by priority)
@@ -367,8 +369,12 @@ const AIRiskReport = ({ entries = [] }) => {
             totalRiskFields++;
           }
           const value = entry[field];
+          const answerStatus = getAnswerStatus(field, entry);
+          if (!isQualificationSection && !isBenefitSection) {
+            answerStatuses[answerStatus]++;
+          }
           
-          if (value && value.toString().trim() !== '') {
+          if (answerStatus === 'rated' || answerStatus === 'na') {
             if (!isQualificationSection && !isBenefitSection) {
               completedRiskFields++;
             }
@@ -377,17 +383,17 @@ const AIRiskReport = ({ entries = [] }) => {
 
           // Calculate risk level using centralised utility (benefits don't contribute to risk)
           let riskLevel = 0;
-          if (!isBenefitSection) {
+          if (!isBenefitSection && !isQualificationSection) {
             riskLevel = RiskLevelUtils.getRiskLevel(field, value);
           }
-          if (riskLevel > sectionMaxRisk) {
+          if (riskLevel >= 2 && riskLevel > sectionMaxRisk) {
             sectionMaxRisk = riskLevel;
           }
-          if (riskLevel > maxRiskLevel) {
+          if (riskLevel >= 2 && riskLevel > maxRiskLevel) {
             maxRiskLevel = riskLevel;
           }
           // Only include true risk assessment sections in risk distribution
-          if (riskLevel > 0 && !isQualificationSection && !isBenefitSection) { 
+          if (riskLevel >= 2 && !isQualificationSection && !isBenefitSection) {
             riskDistribution[riskLevel] = (riskDistribution[riskLevel] || 0) + 1;
           }
         });
@@ -400,7 +406,8 @@ const AIRiskReport = ({ entries = [] }) => {
           }
           const value = entry[field];
           
-          if (value && value.toString().trim() !== '') {
+          const isRiskField = riskAssessmentFields[section].includes(field);
+          if (isRiskField ? ['rated', 'na'].includes(getAnswerStatus(field, entry)) : value && value.toString().trim() !== '') {
             if (!isQualificationSection && !isBenefitSection) {
               completedAllFields++;
             }
@@ -433,16 +440,17 @@ const AIRiskReport = ({ entries = [] }) => {
       riskAssessmentCompletion: Math.round((completedRiskFields / totalRiskFields) * 100),
       overallCompletion: Math.round((completedAllFields / totalAllFields) * 100),
       highestRiskLevel: maxRiskLevel,
+      answerStatuses,
       sectionStats,
       riskDistribution,
       totalRiskFields,
       completedRiskFields,
       totalAllFields,
       completedAllFields,
-      highPrioritySections: Object.entries(sectionStats).filter(([_, data]) => data.isHighPriority && !data.isQualification && !data.isBenefit),
-      lowPrioritySections: Object.entries(sectionStats).filter(([_, data]) => !data.isHighPriority && !data.isQualification && !data.isBenefit),
-      qualificationSections: Object.entries(sectionStats).filter(([_, data]) => data.isQualification),
-      benefitSections: Object.entries(sectionStats).filter(([_, data]) => data.isBenefit)
+      highPrioritySections: Object.entries(sectionStats).filter(([, data]) => data.isHighPriority && !data.isQualification && !data.isBenefit),
+      lowPrioritySections: Object.entries(sectionStats).filter(([, data]) => !data.isHighPriority && !data.isQualification && !data.isBenefit),
+      qualificationSections: Object.entries(sectionStats).filter(([, data]) => data.isQualification),
+      benefitSections: Object.entries(sectionStats).filter(([, data]) => data.isBenefit)
     };
   };
 
@@ -497,7 +505,7 @@ const AIRiskReport = ({ entries = [] }) => {
               </div>
               <div className="air-report-stat">
                 <div className={`air-report-stat-value ${getRiskLevelClass(stats.highestRiskLevel)}`}>
-                  {getRiskLevelText(stats.highestRiskLevel)}
+                  {stats.highestRiskLevel ? getRiskLevelText(stats.highestRiskLevel) : 'Not rated'}
                 </div>
                 <div className="air-report-stat-label">Highest Risk Level</div>
               </div>
@@ -509,7 +517,20 @@ const AIRiskReport = ({ entries = [] }) => {
                 <div className="air-report-stat-value">{stats.completedAllFields}/{stats.totalAllFields}</div>
                 <div className="air-report-stat-label">All Fields Completed</div>
               </div>
+              <div className="air-report-stat">
+                <div className="air-report-stat-value">{stats.answerStatuses.unknown + stats.answerStatuses.ambiguous}</div>
+                <div className="air-report-stat-label">Uncertain or Ambiguous Answers</div>
+              </div>
+              <div className="air-report-stat">
+                <div className="air-report-stat-value">{stats.answerStatuses['na-missing-reason']}</div>
+                <div className="air-report-stat-label">N/A Needing Explanation</div>
+              </div>
+              <div className="air-report-stat">
+                <div className="air-report-stat-value">{stats.answerStatuses.na}</div>
+                <div className="air-report-stat-label">N/A With Explanation</div>
+              </div>
             </div>
+            <p>Unanswered, uncertain and unexplained N/A answers are incomplete. N/A answers are excluded from risk ratings and distributions; existing conservative ratings for unclear answers remain in effect.</p>
           </div>
 
           {/* Donut Charts Section */}
@@ -536,7 +557,7 @@ const AIRiskReport = ({ entries = [] }) => {
                   {Object.values(stats.riskDistribution).reduce((a, b) => a + b, 0) === 0 ? (
                     <div className="air-report-no-data">No risk data available</div>
                   ) : (
-                    <RiskLevelDonut riskDistribution={stats.riskDistribution} getRiskLevelText={getRiskLevelText} getRiskLevelClass={getRiskLevelClass} />
+                    <RiskLevelDonut riskDistribution={stats.riskDistribution} getRiskLevelText={getRiskLevelText} />
                   )}
                 </div>
               </div>
@@ -570,7 +591,7 @@ const AIRiskReport = ({ entries = [] }) => {
                           Overall: {sectionData.overallCompletion}%
                         </span>
                         <span className={`air-report-risk-badge ${getRiskLevelClass(sectionData.highestRisk)}`}>
-                          {getRiskLevelText(sectionData.highestRisk)} Risk
+                          {sectionData.highestRisk ? `${getRiskLevelText(sectionData.highestRisk)} Risk` : 'Not rated'}
                         </span>
                       </div>
                     </div>
@@ -621,24 +642,27 @@ const AIRiskReport = ({ entries = [] }) => {
 
                     entries.forEach(entry => {
                       let hasProcurementRisk = false;
+                      let hasRatedRisk = false;
                       let hasAnyAnswers = false;
                       let allFieldsAnswered = true;
                       
                       procurementFields.forEach(field => {
                         const value = entry[field];
-                        if (!value || value.toString().trim() === '') {
+                        if (!['rated', 'na'].includes(getAnswerStatus(field, entry))) {
                           allFieldsAnswered = false;
-                        } else {
+                        }
+                        if (value && value.toString().trim() !== '') {
                           hasAnyAnswers = true;
                           // Get risk level for procurement fields
                           const riskLevel = RiskLevelUtils.getRiskLevel(field, value);
+                          if (riskLevel >= 2) hasRatedRisk = true;
                           if (riskLevel >= 4) { // Medium-High or above indicates procurement risk
                             hasProcurementRisk = true;
                           }
                         }
                       });
 
-                      if (!hasAnyAnswers || !allFieldsAnswered) {
+                      if (!hasAnyAnswers || !allFieldsAnswered || !hasRatedRisk) {
                         entriesIncomplete++;
                       } else if (hasProcurementRisk) {
                         entriesWithProcurementRisk++;
@@ -673,7 +697,7 @@ const AIRiskReport = ({ entries = [] }) => {
                             Overall: {sectionData.overallCompletion}%
                           </span>
                           <span className={`air-report-risk-badge ${getRiskLevelClass(sectionData.highestRisk)}`}>
-                            {getRiskLevelText(sectionData.highestRisk)} Risk
+                            {sectionData.highestRisk ? `${getRiskLevelText(sectionData.highestRisk)} Risk` : 'Not rated'}
                           </span>
                           {procurementStats && procurementStats.totalAssessed > 0 && (
                             <span className="air-report-completion-badge air-report-procurement-risk">
@@ -718,7 +742,7 @@ const AIRiskReport = ({ entries = [] }) => {
                                 {procurementStats.entriesIncomplete > 0 && (
                                   <li className="air-report-procurement-incomplete">
                                     <span className="air-report-procurement-icon">⚪</span>
-                                    <span><strong>{procurementStats.entriesIncomplete}</strong> {procurementStats.entriesIncomplete === 1 ? 'assessment incomplete' : 'assessments incomplete'} (cannot determine procurement risk)</span>
+                                    <span><strong>{procurementStats.entriesIncomplete}</strong> {procurementStats.entriesIncomplete === 1 ? 'assessment' : 'assessments'} incomplete or without a rated answer (cannot determine procurement risk)</span>
                                   </li>
                                 )}
                               </ul>
@@ -864,35 +888,30 @@ const AIRiskReport = ({ entries = [] }) => {
                 {stats.benefitSections && stats.benefitSections.map(([sectionName, sectionData]) => {
                   // Calculate benefit level distribution for Community Benefits section
                   let benefitStats = null;
+                  const benefitLevels = { 'very-low': 1, low: 2, 'mid-range': 3, high: 4, 'very-high': 5 };
                   if (sectionName === 'Community Benefits') {
-                    const communityBenefitsFields = RiskLevelUtils.getAllFields()['Community Benefits'] || [];
-                    const benefitDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+                    const communityBenefitsFields = RiskLevelUtils.getSectionFields()['Community Benefits'] || [];
+                    const benefitDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
                     let entriesWithBenefits = 0;
                     let entriesIncomplete = 0;
 
                     entries.forEach(entry => {
                       let maxBenefitLevel = 0;
-                      let hasAnyAnswers = false;
-                      
                       communityBenefitsFields.forEach(field => {
                         const value = entry[field];
                         if (value && value.toString().trim() !== '') {
-                          hasAnyAnswers = true;
-                          // Get benefit level using centralised utility
-                          const benefitLevel = RiskLevelUtils.getBenefitLevel ? RiskLevelUtils.getBenefitLevel(field, value) : 0;
+                          const benefitLevel = benefitLevels[RiskLevelUtils.getBenefitLevel(field, value)] || 0;
                           if (benefitLevel > maxBenefitLevel) {
                             maxBenefitLevel = benefitLevel;
                           }
                         }
                       });
 
-                      if (!hasAnyAnswers) {
+                      if (maxBenefitLevel === 0) {
                         entriesIncomplete++;
                       } else {
                         entriesWithBenefits++;
-                        if (maxBenefitLevel > 0) {
-                          benefitDistribution[maxBenefitLevel] = (benefitDistribution[maxBenefitLevel] || 0) + 1;
-                        }
+                        benefitDistribution[maxBenefitLevel]++;
                       }
                     });
 
@@ -941,11 +960,12 @@ const AIRiskReport = ({ entries = [] }) => {
                               <strong>Benefit Level Distribution:</strong>
                               <ul className="air-report-benefit-list">
                                 {Object.entries(benefitStats.benefitDistribution)
-                                  .filter(([_, count]) => count > 0)
+                                  .filter(([, count]) => count > 0)
                                   .sort(([a], [b]) => parseInt(b) - parseInt(a)) // Sort by benefit level descending
                                   .map(([level, count]) => {
-                                    const benefitText = RiskLevelUtils.getBenefitLevelText ? RiskLevelUtils.getBenefitLevelText(parseInt(level)) : `Level ${level}`;
-                                    const benefitClass = RiskLevelUtils.getBenefitLevelClass ? RiskLevelUtils.getBenefitLevelClass(parseInt(level)) : '';
+                                    const benefitLevel = Object.keys(benefitLevels).find(key => benefitLevels[key] === Number(level));
+                                    const benefitText = RiskLevelUtils.getBenefitLevelText(benefitLevel);
+                                    const benefitClass = RiskLevelUtils.getBenefitLevelClass(benefitLevel);
                                     return (
                                       <li key={level} className={`air-report-benefit-level ${benefitClass}`}>
                                         <span className="air-report-benefit-icon">🌟</span>
@@ -997,25 +1017,30 @@ const AIRiskReport = ({ entries = [] }) => {
                   let maxRiskLevel = 0;
                   
                   // Calculate risk fields and find highest risk
-                  Object.values(riskFieldsInEntry).forEach(fields => {
+                  Object.entries(riskFieldsInEntry).forEach(([section, fields]) => {
+                    if (['Community Benefits', 'Human Rights', 'AI Assessment'].includes(section)) return;
                     totalRiskFields += fields.length;
                     fields.forEach(field => {
-                      if (entry[field] && entry[field].toString().trim() !== '') {
+                      if (['rated', 'na'].includes(getAnswerStatus(field, entry))) {
                         completedRiskFields++;
                       }
                       // Get risk level for this field
                       const riskLevel = RiskLevelUtils.getRiskLevel(field, entry[field]);
-                      if (riskLevel > maxRiskLevel) {
+                      if (riskLevel >= 2 && riskLevel > maxRiskLevel) {
                         maxRiskLevel = riskLevel;
                       }
                     });
                   });
                   
                   // Calculate all fields
-                  Object.values(allFieldsInEntry).forEach(fields => {
+                  Object.entries(allFieldsInEntry).forEach(([section, fields]) => {
+                    if (['Community Benefits', 'Human Rights', 'AI Assessment'].includes(section)) return;
                     totalAllFields += fields.length;
                     fields.forEach(field => {
-                      if (entry[field] && entry[field].toString().trim() !== '') {
+                      const complete = riskFieldsInEntry[section].includes(field)
+                        ? ['rated', 'na'].includes(getAnswerStatus(field, entry))
+                        : entry[field] && entry[field].toString().trim() !== '';
+                      if (complete) {
                         completedAllFields++;
                       }
                     });
@@ -1143,27 +1168,28 @@ const AIRiskReport = ({ entries = [] }) => {
                   Review high-risk areas and implement appropriate mitigation strategies before proceeding.
                 </div>
               )}
-              {stats.highestRiskLevel <= 2 && stats.riskAssessmentCompletion >= 90 && (
+              {stats.highestRiskLevel >= 2 && stats.highestRiskLevel <= 2 && stats.riskAssessmentCompletion >= 90 &&
+                stats.answerStatuses.unknown === 0 && stats.answerStatuses.ambiguous === 0 && (
                 <div className="air-report-recommendation success">
                   <strong>✅ Good Risk Assessment Coverage:</strong> High completion rate with low risk levels. 
                   Continue monitoring and regular review processes.
                 </div>
               )}
-              {Object.entries(stats.sectionStats).filter(([_, data]) => data.riskAssessmentCompletion < 50).length > 0 && (
+              {Object.entries(stats.sectionStats).filter(([, data]) => data.riskAssessmentCompletion < 50).length > 0 && (
                 <div className="air-report-recommendation warning">
                   <strong>🎯 Incomplete Risk Assessments:</strong> The following sections have low risk assessment completion: {
                     Object.entries(stats.sectionStats)
-                      .filter(([_, data]) => data.riskAssessmentCompletion < 50)
+                      .filter(([, data]) => data.riskAssessmentCompletion < 50)
                       .map(([name]) => name)
                       .join(', ')
                   }
                 </div>
               )}
-              {Object.entries(stats.sectionStats).filter(([_, data]) => data.overallCompletion < 30).length > 0 && (
+              {Object.entries(stats.sectionStats).filter(([, data]) => data.overallCompletion < 30).length > 0 && (
                 <div className="air-report-recommendation info">
                   <strong>📄 Poor Documentation:</strong> The following sections need better documentation: {
                     Object.entries(stats.sectionStats)
-                      .filter(([_, data]) => data.overallCompletion < 30)
+                      .filter(([, data]) => data.overallCompletion < 30)
                       .map(([name]) => name)
                       .join(', ')
                   }
@@ -1224,23 +1250,26 @@ const AIRiskReport = ({ entries = [] }) => {
 
                 entries.forEach(entry => {
                   let hasProcurementRisk = false;
+                  let hasRatedRisk = false;
                   let hasAnyAnswers = false;
                   let allFieldsAnswered = true;
                   
                   procurementFields.forEach(field => {
                     const value = entry[field];
-                    if (!value || value.toString().trim() === '') {
+                    if (!['rated', 'na'].includes(getAnswerStatus(field, entry))) {
                       allFieldsAnswered = false;
-                    } else {
+                    }
+                    if (value && value.toString().trim() !== '') {
                       hasAnyAnswers = true;
                       const riskLevel = RiskLevelUtils.getRiskLevel(field, value);
+                      if (riskLevel >= 2) hasRatedRisk = true;
                       if (riskLevel >= 4) { // Medium-High or above indicates procurement risk
                         hasProcurementRisk = true;
                       }
                     }
                   });
 
-                  if (hasAnyAnswers && allFieldsAnswered) {
+                  if (hasAnyAnswers && allFieldsAnswered && hasRatedRisk) {
                     totalCompleteProcurementEntries++;
                     if (hasProcurementRisk) {
                       entriesWithProcurementRisk++;
