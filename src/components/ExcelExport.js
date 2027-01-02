@@ -1,4 +1,6 @@
-import * as ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs-community/dist/exceljs.min.js';
+import { assessmentGuidance } from './assessmentGuidance';
+import { formatAssessmentAnswer } from './assessmentStatus';
 
 // Function to create a timestamped Excel file with AI Risk Assessment data
 export const exportAIRisksToExcel = async (entries) => {
@@ -16,6 +18,7 @@ export const exportAIRisksToExcel = async (entries) => {
         guidanceWorksheet.addRows(guidanceData);
         guidanceWorksheet.getColumn(1).width = 46;
         guidanceWorksheet.getColumn(2).width = 50;
+        guidanceWorksheet.getColumn(2).alignment = { vertical: 'top', wrapText: true };
         styleGuidanceWorksheet(guidanceWorksheet);
 
         // Create the AI Risk Assessment Entries worksheet
@@ -98,14 +101,28 @@ const createGuidanceWorksheet = () => {
         
         // Introduction
         ['=== AI Risk Management Overview ===', ''],
-        ['What is AI Risk Management?', 'AI Risk Management is a structured approach to controlling potential threats that emerge with the use of AI technologies. It involves identifying, assessing, and mitigating risks throughout the AI system lifecycle. Current risk frameworks and approaches do not adequately address the set of risks that AI systems bring.'],
+        ['What is AI Risk Management?', assessmentGuidance.overview],
         ['Generative AI Challenges', 'Generative AI in particular poses unique challenges and risks, including the potential for misuse, bias, misinformation, data exfiltration, and unintended consequences. Organisations must be proactive in addressing these risks through comprehensive risk management strategies.'],
         ['Responsible AI', 'Responsible AI helps align AI design, development, and uses with intended aim and values. It emphasises human centricity, social responsibility, and sustainability (NIST - paraphrased).'],
         ['Executive Leadership', 'Due to the potential impact on an organisation\'s reputation and operations that AI can have, AI governance is now an executive level leadership issue, not simply an operational one.'],
+        ['Tool scope', assessmentGuidance.scope],
+        ...assessmentGuidance.start.map((step, index) => [`Start here ${index + 1}`, step]),
+        ['', ''],
+        ['=== Worked Example (Illustrative) ===', ''],
+        ...assessmentGuidance.workedExample,
+        ['', ''],
+        ['=== Privacy and Legal Context ===', ''],
+        ['Australian Privacy Principles', assessmentGuidance.privacy],
+        ['Automated decision disclosures', assessmentGuidance.automatedDecisions],
+        ['OAIC APP 1 guidance', 'https://www.oaic.gov.au/privacy/australian-privacy-principles/australian-privacy-principles-guidelines/chapter-1-app-1-open-and-transparent-management-of-personal-information'],
+        ['OAIC small business guidance', 'https://www.oaic.gov.au/privacy/privacy-guidance-for-organisations-and-government-agencies/organisations/small-business'],
+        ['EU AI Act applicability', assessmentGuidance.eu],
+        ['EU AI Act timeline', `${assessmentGuidance.euTimeline} https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act`],
         
         // NIST AI RMF
         ['', ''],
         ['=== NIST AI RMF: Four Core Functions ===', ''],
+        ['NIST framework status', assessmentGuidance.nist],
         ['Govern', 'A culture of risk management is cultivated and present'],
         ['Map', 'Context is recognised and risks related to context are identified'],
         ['Measure', 'Identified risks are assessed, analysed, or tracked'],
@@ -144,15 +161,18 @@ const createGuidanceWorksheet = () => {
         ['Regulatory Compliance', 'Ensuring AI systems comply with relevant laws, regulations, and industry standards is essential for mitigating legal and reputational risks. Mitigation: Stay informed on developments, regular audits/assessments, reporting/handling violations.'],
         ['Security Threats', 'AI systems can be vulnerable to various security threats, including adversarial attacks, data poisoning, and model inversion. Mitigation: Treat as critical systems, robust security, monitor access/logs, incident response plans.'],
         ['Ethical Use', 'Ensuring AI systems are used ethically and responsibly is critical for maintaining trust and accountability. Mitigation: Clear ethical guidelines/principles, monitor ethical implications, stakeholder engagement, human-in-the-loop accountability.'],
+        ['AI agents and tools', assessmentGuidance.agents],
+        ...assessmentGuidance.agentControls.map((control, index) => [`Agent control ${index + 1}`, control]),
         
         // Risk Levels
         ['', ''],
-        ['=== NSW AIAF Risk Levels ===', ''],
-        ['None/Negligible Risk', 'AI systems with no or extremely minimal risk. Examples: Noise suppression, image resolution enhancement, grammar checking, text summarisation of non-sensitive content.'],
-        ['Low Risk', 'Systems that can be easily reversed without harm. Examples: Email spam filters, document classification, photo organising, basic voice assistance.'],
-        ['Mid-range Risk', 'Systems that can be reversed but may cause moderate disruption. Examples: Customer service chatbots, recommendation systems, language translation, content curation.'],
-        ['High Risk', 'Systems that can be reversed but may cause significant consequences. Examples: Facial recognition, AI-powered hiring, healthcare decision support, autonomous systems with human oversight.'],
-        ['Very High Risk', 'Systems that may cause catastrophic, irreversible consequences. Examples: Autonomous benefits eligibility without oversight, self-driving cars, medical diagnosis without oversight, critical infrastructure AI.'],
+        ['=== Interpreting Risk Levels ===', ''],
+        ['Context', assessmentGuidance.risk],
+        ['Unknown and N/A', assessmentGuidance.unknown],
+        ...assessmentGuidance.riskLevels,
+        ['', ''],
+        ['=== Cautionary Examples and Simulated Research ===', ''],
+        ...assessmentGuidance.examples.map(({ label, detail, source }) => [label, `${detail} ${source}`]),
         
         // Additional Information
         ['', ''],
@@ -161,13 +181,13 @@ const createGuidanceWorksheet = () => {
         ['ISO/IEC 31000:2018', 'Risk management — Guidelines'],
         ['ISO/IEC 42001:2023', 'Information technology — Artificial intelligence — Management system'],
         ['NIST AI RMF', 'AI Risk Management Framework - https://www.nist.gov/itl/ai-risk-management-framework'],
-        ['EU AI Act', 'European Union regulation on AI - https://www.europarl.europa.eu/thinktank/en/document/EPRS_BRI(2021)698792'],
-        ['NSW AIAF', 'NSW Artificial Intelligence Assessment Framework'],
+        ['EU AI Act', 'European Union regulation on AI - https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act'],
+        ['NSW AIAF', 'NSW Artificial Intelligence Assessment Framework - https://www.nsw.gov.au/nsw-government/digital-nsw/strategy-policy-assurance/artificial-intelligence/ai-governance/nsw-ai-assessment-framework'],
         
         ['', ''],
         ['=== This Assessment Tool ===', ''],
         ['Purpose', 'This AI Risk Assessment tool helps organisations systematically evaluate AI systems across multiple dimensions including technical risks, human rights impacts, community benefits, fairness, privacy, transparency, accountability, and procurement considerations.'],
-        ['Methodology', 'The questions are based on the NSW AIAF with modifications to make it less government-oriented and more applicable to general organisational use.'],
+        ['Methodology', assessmentGuidance.scope],
         ['Export Date', new Date().toLocaleDateString()],
         ['Export Time', new Date().toLocaleTimeString()],
         
@@ -191,7 +211,7 @@ const createEntriesWorksheet = (entries) => {
 
     const sectionHeaders = [
         'AI Risk Details', 
-        '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', //{17} 
+        '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', //{19}
         'AI Assessment Required?', 
         '', '', '', '', '', '', '', '', '', //{10} 
         'Human Rights Impact Assessment Required?', 
@@ -222,6 +242,7 @@ const createEntriesWorksheet = (entries) => {
         { key: 'projectDescription', label: 'Project / System Description' },
         
         // AI Risk Details (Extended fields)
+        { key: 'businessUnit', label: 'Business Unit' },
         { key: 'businessGoals', label: 'Business Goals' },
         { key: 'problemChallenge', label: 'Problem / Challenge' },
         { key: 'systemGoals', label: 'System Goals' },
@@ -230,12 +251,13 @@ const createEntriesWorksheet = (entries) => {
         { key: 'projectSponsor', label: 'Project Sponsor' },
         { key: 'executiveSponsor', label: 'Executive Sponsor' },
         { key: 'projectOwner', label: 'Project Owner' },
+        { key: 'riskOwner', label: 'Risk Owner' },
         { key: 'technicalSystemOwner', label: 'Technical System Owner' },
         { key: 'dataGovernanceOwner', label: 'Data Governance Owner' },
         { key: 'projectPhase', label: 'Project Phase' },
-        { key: 'assessedBy', label: 'Assessed By' },
+        { key: 'assessedBy', label: 'Assessor' },
         { key: 'contributors', label: 'Contributors' },
-        { key: 'assessmentDate', label: 'Assessment Date' },
+        { key: 'assessmentDate', label: 'Assessed Date' },
         { key: 'nextReviewDate', label: 'Next Review Date' },
 
         // AI Assessment Required
@@ -476,9 +498,13 @@ const createEntriesWorksheet = (entries) => {
     const headerRow = columns.map(col => col.label);
     
     // Create data rows
+    const firstAnswerColumn = columns.findIndex(col => col.key === 'buyAI');
     const dataRows = entries.map(entry => {
-        return columns.map(col => {
+        return columns.map((col, index) => {
             const value = entry[col.key];
+            if (index >= firstAnswerColumn && !col.key.endsWith('Details')) {
+                return formatAssessmentAnswer(col.key, entry);
+            }
             return value || '';
         });
     });

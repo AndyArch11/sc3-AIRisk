@@ -1,20 +1,21 @@
 /* SC3 AI Risk Form Styles */
 
-/* Minimal performance optimizations for all browsers */
+/* Minimal performance optimisations for all browsers */
 .air-inputform-input,
 .air-inputform-textarea,
 .air-inputform-select {
   box-sizing: border-box;
 }
 
-/* Performance optimizations for Microsoft Edge */
+/* Performance optimisations for Microsoft Edge */
 @supports (-ms-ime-align: auto) {
-  /* Edge-specific performance optimizations - aggressive approach */
+  /* Edge-specific performance optimisations - aggressive approach */
   .air-inputform-input,
   .air-inputform-textarea,
   .air-inputform-select {
     will-change: auto !important;
     contain: strict !important;
+    /* stylelint-disable-next-line property-no-vendor-prefix -- Support legacy Edge. */
     -ms-touch-action: manipulation;
     touch-action: manipulation;
     isolation: isolate !important;
@@ -52,7 +53,7 @@
     box-shadow: none !important;
   }
   
-  /* Optimize scrolling and reduce paint operations in Edge */
+  /* Optimise scrolling and reduce paint operations in Edge */
   .air-main-container {
     -ms-overflow-style: none;
     scroll-behavior: auto !important;
@@ -60,17 +61,18 @@
   }
   
   /* Prevent unnecessary repaints of the entire form during input */
+  /* stylelint-disable-next-line no-duplicate-selectors -- Keep the original Edge cascade. */
   .air-inputform-details {
     -ms-overflow-style: none;
     scroll-behavior: auto !important;
   }
 }
 
-/* SC3.com.au theme colors and variables */
+/* SC3.com.au theme colours and variables */
 :root {
-  --sc3-primary: #003366;
-  --sc3-primary-shadow: #00336622;
-  --sc3-secondary: #0099cc;
+  --sc3-primary: #036;
+  --sc3-primary-shadow: #0362;
+  --sc3-secondary: #09c;
   --sc3-accent: #fbc02d;
   --sc3-bg: #f4f8fb;
   --sc3-green: #388e3c;
@@ -89,7 +91,7 @@
   --sc3-indigo-light: #e8eaf6;
   --sc3-red: #c62828;
   --sc3-red-light: #ffebee;
-  --sc3-gray-light: #f5f5f5;
+  --sc3-grey-light: #f5f5f5;
   --sc3-error: #d32f2f;
   --sc3-charcoal: #333;
 
@@ -119,17 +121,8 @@
   --sc3-table-transition: background 0.2s;
 }
 
-.air-benefits-cell-very_high {
-  background-color: rgba(0, 170, 69, 0.1) !important; /* Pale green */
-  text-align: center !important;
-}
+/* Harms table cell background colours - REVERSED colour scheme from benefits */
 
-/* Benefits table - pale blue background for left column (benefit names) */
-.air-benefits-summary-table tbody tr td:first-child {
-  background-color: #e8f4fd !important; /* Pale blue background */
-}
-
-/* Harms table cell background colors - REVERSED color scheme from benefits */
 /* Very Low or N/A - Grey (same as benefits) */
 .air-harms-cell-header-very_low_na {
     background-color: #495054 !important;
@@ -185,19 +178,13 @@
   text-align: center !important;
 }
 
-/* Risks summary table styling */
-.air-risks-summary-table {
-  border-collapse: collapse;
-  margin: 0 auto;
-  text-align: center;
-}
-
 /* Risks table - pale blue background for left column (risk names) */
 .air-risks-summary-table tbody tr td:first-child {
   background-color: #e8f4fd !important; /* Pale blue background */
 }
 
-/* Risks table cell background colors - SAME as harms (reversed color scheme) */
+/* Risks table cell background colours - SAME as harms (reversed colour scheme) */
+
 /* Very Low or N/A - Grey */
 .air-risks-cell-header-very_low_na {
     background-color: #495054 !important;
@@ -265,7 +252,8 @@
   background-color: #e8f4fd !important; /* Pale blue background */
 }
 
-/* Fairness table cell background colors */
+/* Fairness table cell background colours */
+
 /* N/A - Grey */
 .air-fairness-cell-na {
   background-color: rgba(73, 80, 84, 0.1) !important; /* Pale grey */
@@ -435,7 +423,7 @@ body {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
-@media (width <= 768px) {
+@media (max-width: 768px) {
   .rar-back-to-top-container {
     margin: 1.5rem 0;
     padding: 0.75rem 0;
@@ -533,7 +521,6 @@ body {
 .air-framework-comparison-table td {
   width: auto;
   min-width: 0;
-  word-wrap: break-word;
   overflow-wrap: break-word;
   hyphens: auto;
 }
@@ -594,7 +581,6 @@ body {
 .air-ai-risk-level-table td:not(:first-child) {
   width: auto; /* Let remaining columns share space */
   min-width: 0;
-  word-wrap: break-word;
   overflow-wrap: break-word;
   hyphens: auto;
 }
@@ -606,7 +592,7 @@ body {
   border: 1px solid var(--sc3-primary);
   font-weight: bold;
   text-align: center;
-  word-wrap: break-word;
+  overflow-wrap: break-word;
   hyphens: auto;
 }
 
@@ -614,7 +600,7 @@ body {
   padding: 8px;
   border: 1px solid var(--sc3-primary);
   text-align: left;
-  word-wrap: break-word;
+  overflow-wrap: break-word;
   hyphens: auto;
   vertical-align: top;
 }
@@ -675,32 +661,6 @@ body {
   margin-bottom: 0.5rem;
 }
 
-.air-table-section {
-  margin-bottom: 1rem;
-}
-
-.air-table-summary {
-  cursor: pointer;
-  font-weight: var(--sc3-btn-font-weight);
-  color: var(--sc3-secondary);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid #e0e0e0;
-  transition: color 0.2s;
-}
-
-.air-risk-table {
-  /* width: 95vw; */
-  /* min-width: 1200px; */
-  border-collapse: collapse;
-  background: var(--sc3-table-bg);
-  border-radius: var(--sc3-table-border-radius);
-  overflow: hidden;
-  margin: 0 auto;
-}
-
 .air-report-container {
   margin-top: 2rem;
   padding: 1.5rem;
@@ -734,7 +694,7 @@ body {
 }
 
 .air-report-section h3 {
-  margin: 0 0 1rem 0;
+  margin: 0 0 1rem;
   color: var(--sc3-primary);
   font-size: 1.1em;
   font-weight: 600;
@@ -763,7 +723,7 @@ body {
   border-radius: var(--sc3-border-radius);
   text-align: center;
   border: 1px solid #e0e0e0;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .air-report-stat-value {
@@ -780,7 +740,7 @@ body {
   letter-spacing: 0.5px;
 }
 
-/* Risk Level Colors */
+/* Risk Level Colours */
 .air-report-stat-value.very-high,
 .air-report-risk-badge.very-high,
 .air-report-entry-risk.very-high {
@@ -820,7 +780,7 @@ body {
 .air-report-risk-badge.na,
 .air-report-entry-risk.na {
   color: #757575 !important;
-  background-color: var(--sc3-gray-light);
+  background-color: var(--sc3-grey-light);
 }
 
 .air-report-stat-value.not-set,
@@ -991,6 +951,7 @@ body {
   font-size: 1.1em;
 }
 
+/* stylelint-disable-next-line no-duplicate-selectors -- Keep the original report cascade. */
 .air-report-hria-required {
   border-left: 3px solid #dc3545;
 }
@@ -1199,7 +1160,6 @@ body {
 }
 
 .air-report-priority-title {
-  color: var(--sc3-primary);
   font-size: 1.2em;
   font-weight: bold;
   margin-bottom: 1rem;
@@ -1330,7 +1290,10 @@ body {
 }
 
 /* Benefit Level Classes for display */
-.very-high-benefit { color: var(--sc3-green); font-weight: bold; }
+.very-high-benefit {
+  color: var(--sc3-green);
+  font-weight: bold;
+}
 .high-benefit { color: var(--sc3-green); }
 .mid-range-benefit { color: var(--sc3-secondary); }
 .low-benefit { color: var(--sc3-orange); }
@@ -1355,7 +1318,7 @@ body {
 }
 
 .air-report-chart-wrapper h4 {
-  margin: 0 0 1rem 0;
+  margin: 0 0 1rem;
   color: var(--sc3-primary);
   font-size: 1.1em;
 }
@@ -1406,7 +1369,7 @@ body {
   font-size: 0.85em;
 }
 
-.air-report-legend-color {
+.air-report-legend-colour {
   width: 12px;
   height: 12px;
   border-radius: 2px;
@@ -1635,6 +1598,7 @@ body {
   color: var(--sc3-primary);
 }
 
+/* stylelint-disable-next-line no-duplicate-selectors -- Keep the original report cascade. */
 .air-report-entry-section-completion {
   color: #666;
 }
@@ -1816,7 +1780,7 @@ body {
 
 .air-inputform-fieldset-mitigation {
   border: 2px solid var(--sc3-charcoal);
-  background: var(--sc3-gray-light);
+  background: var(--sc3-grey-light);
 }
 
 .air-inputform-legend-mitigation {
@@ -1867,7 +1831,8 @@ body {
     line-height: 1.3;
     width: 100%;
     box-sizing: border-box;
-    /* Performance optimizations */
+
+    /* Performance optimisations */
     contain: layout;
     transform: translateZ(0);
     resize: vertical;
@@ -1881,7 +1846,8 @@ body {
     padding: 0.3em 0.4em;
     width: 100%;
     box-sizing: border-box;
-    /* Performance optimizations */
+
+    /* Performance optimisations */
     contain: layout;
     transform: translateZ(0);
   }
@@ -1980,7 +1946,7 @@ body {
 }
 
 .air-summary-section h3 {
-  margin: 0 0 10px 0;
+  margin: 0 0 10px;
   color: #495057;
   font-size: 1.1em;
   font-weight: 600;
@@ -2248,7 +2214,7 @@ body {
   margin-left: 10px;
 }
 
-/* N/A and Very Low risk - Light Gray */
+/* N/A and Very Low risk - Light Grey */
 .air-fairness-risk-summary.na,
 .air-fairness-risk-summary.very-low,
 .air-fairness-risk-summary.not-set {
@@ -2285,7 +2251,7 @@ body {
   color: #c62828;
 }
 
-/* Benefits table cell background colors - pale versions of header colors */
+/* Benefits table cell background colours - pale versions of header colours */
 .air-benefits-cell-header-very_low_na {
     background-color: #495054;
     color: white;
@@ -2374,18 +2340,12 @@ body {
   color: var(--sc3-white);
   box-shadow: 0 2px 6px rgba(0, 153, 204, 0.13);
 }
-.air-btn-secondary:hover {
-  background-color: var(--sc3-secondary);
-  border-color: var(--sc3-secondary);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
 
 .rar-btn-outline-primary {
   background: #fff;
   color: var(--sc3-primary);
   border: 2px solid var(--sc3-primary);
-  box-shadow: 0 2px 6px rgb(0, 51, 102, 0.13);
+  box-shadow: 0 2px 6px rgba(0, 51, 102, 0.13);
 }
 
 .air-btn-outline-primary:hover {
@@ -2411,7 +2371,7 @@ body {
   background: #fff;
   color: var(--sc3-secondary);
   border: 2px solid var(--sc3-secondary);
-  box-shadow: 0 2px 6px rgb(0, 153, 204, 0.13);
+  box-shadow: 0 2px 6px rgba(0, 153, 204, 0.13);
 }
 
 .air-btn-outline-secondary:hover {
@@ -2436,7 +2396,7 @@ body {
   background: var(--sc3-accent);
   color: #fff;
   border: none;
-  box-shadow: 0 2px 6px rgb(251, 192, 45, 0.13);
+  box-shadow: 0 2px 6px rgba(251, 192, 45, 0.13);
 }
 
 /* Action button styles */
@@ -2534,14 +2494,19 @@ body {
 }
 
 .air-table-container {
-  width: 100vw;
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
+  width: 100%;
   background: transparent;
-  overflow-x: auto;
   box-sizing: border-box;
   margin: 2rem 0;
+}
+
+@media (min-width: 769px) {
+  .air-table-container {
+    position: relative;
+    left: 50%;
+    width: calc(100vw - 2rem);
+    transform: translateX(-50%);
+  }
 }
 
 .air-table-scroll {
@@ -2762,7 +2727,7 @@ body {
 
 .air-th-group-risk-mitigation {
   border: 4px solid var(--sc3-charcoal);
-  background: var(--sc3-gray-light);
+  background: var(--sc3-grey-light);
   color: var(--sc3-charcoal);
   font-weight: var(--sc3-table-header-font-weight);
   font-size: var(--sc3-table-header-font-size);
@@ -2771,7 +2736,7 @@ body {
 .air-th-risk-mitigation {
   border: 3px solid var(--sc3-charcoal);
   border-top: none;
-  background: var(--sc3-gray-light);
+  background: var(--sc3-grey-light);
   min-width: 120px;
 }
 
@@ -2823,7 +2788,7 @@ body {
   align-items: center;
   justify-content: center;
   font-size: 18px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   background-color: var(--sc3-secondary, #6b3fa0);
   color: #fff;
@@ -2834,7 +2799,7 @@ body {
 /* hover / active */
 .air-back-to-top-button.air-back-to-top-floating:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(0,0,0,0.18);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
 }
 
 /* small screens: shrink a bit */
@@ -2854,6 +2819,7 @@ body {
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  /* stylelint-disable-next-line declaration-block-no-redundant-longhand-properties -- Support older browsers. */
   overflow-y: hidden;
   box-sizing: border-box;
 }
@@ -2872,9 +2838,11 @@ body {
 }
 
 /* (fix accidental broken value) */
+
 /* - max-width: 4 -- removed */
 
 /* Improve responsive behaviour for containers (remove problematic full-bleed hacks) */
+/* stylelint-disable-next-line no-duplicate-selectors -- Keep the original responsive cascade. */
 .air-table-outer-container {
   width: 100%;
   max-width: 1400px; /* constrain to reasonable max, override where larger layout is needed */

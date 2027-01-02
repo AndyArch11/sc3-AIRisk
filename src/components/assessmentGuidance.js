@@ -1,0 +1,56 @@
+export const assessmentGuidance = {
+    overview: 'AI risk management identifies, assesses and treats risks throughout the system lifecycle. Existing risk practices can be extended to address AI-specific risks.',
+    scope: 'This independent tool adapts questions from the NSW AI Assessment Framework, chosen as a reference due to its comprehensiveness rather than use by the broader industry; it is not the official NSW assessment and does not replace required NSW Government registration, assessment or approvals. Since 30 September 2026, NSW Government agencies must register AI use cases on the AIAF Platform, complete an assessment where required, and submit high or critical results for review.',
+    start: [
+        'Describe the intended use, affected people, data, provider and accountable owner.',
+        'Identify harms, assess likelihood and impact, and record uncertainty and existing controls.',
+        'Test controls, document residual risk and evidence, and obtain required approvals before use.',
+        'Provide ways to challenge outcomes, monitor performance and incidents, and reassess after material changes.',
+    ],
+    privacy: 'The Australian Privacy Principles apply to APP entities, including Australian Government agencies and covered organisations; some small businesses are exempt. State and territory requirements may also apply.',
+    automatedDecisions: 'From 10 December 2026, APP entities must include specified information in their privacy policies when a computer program uses personal information to make, or substantially and directly assist with, a decision that could reasonably be expected to significantly affect an individual\'s rights or interests.',
+    eu: 'EU AI Act obligations depend on the system, intended purpose, organisational role and applicable exceptions. Prohibited practices, transparency duties, general-purpose AI model obligations and high-risk requirements apply on different dates. Other laws may still apply to systems with minimal AI Act obligations.',
+    euTimeline: 'As at 29 December 2026, the European Commission\'s timeline lists general prohibitions from 2 February 2025, most rules from 2 August 2026, and later milestones for high-risk systems. Dates and transitional provisions can change; consult the official EU AI Act timeline.',
+    nist: 'NIST AI RMF 1.0 is voluntary. NIST released a draft SI RMF 2.0 in December 2026; the draft is not final. NIST is updating terminology following US Executive Order 14434, while historical documents may retain AI terminology.',
+    risk: 'Assess each use case in its actual context, including affected people, likelihood, severity, exposure, reversibility and controls. The following descriptions are illustrative, not official NSW classifications or automatic ratings. A rating is not a legal determination or an approval to proceed.',
+    unknown: 'Unknown or unanswered is not low risk: investigate and record uncertainty. Not applicable means the question does not apply and requires a reason; it is not a risk rating. Unclear answers retain existing conservative risk flags, while unexplained N/A and uncertain answers are marked incomplete. Previously combined N/A and very-low answers require clarification.',
+    riskLevels: [
+        ['Low', 'Limited potential harm and exposure may support a low rating when evidence and the organisation\'s criteria justify it.'],
+        ['Moderate', 'Meaningful disruption or harm may warrant additional treatment and review, depending on likelihood and context.'],
+        ['High or very high', 'Serious, widespread or irreversible harm can warrant escalation, stronger controls or a decision not to proceed, depending on likelihood and context.'],
+    ],
+    agents: 'For AI agents, use least-privilege, time-limited access and approval gates for consequential actions; separate test and production environments, treat external content as untrusted, monitor actions, and test recovery using protected backups.',
+    agentControls: [
+        'Limit tool, data and network permissions to the task; require a person to approve sensitive disclosures, external communications and destructive or irreversible actions.',
+        'Test prompt injection and unsafe tool use in an isolated environment. Validate actions independently rather than treating agent instructions or outputs as trusted.',
+        'Keep audit logs, monitor for unexpected actions, provide a stop mechanism and rehearse incident response and restoration from independently protected backups.',
+    ],
+    examples: [
+        {
+            label: 'Air Canada, 2024',
+            detail: 'A British Columbia Civil Resolution Tribunal found the airline liable for inaccurate chatbot information about bereavement fares.',
+            source: 'https://www.thesedonaconference.org/sites/default/files/meeting_paper/Moffet%2520v%2520AirCanada.pdf',
+            sourceLabel: 'Read the tribunal decision',
+        },
+        {
+            label: 'Rite Aid, 2023',
+            detail: 'The US FTC alleged that facial recognition produced false matches and harmed customers; a settlement restricted its use.',
+            source: 'https://www.ftc.gov/news-events/news/press-releases/2023/12/rite-aid-banned-using-ai-facial-recognition-after-ftc-says-retailer-deployed-technology-without',
+            sourceLabel: 'Read the FTC announcement',
+        },
+        {
+            label: 'Agentic misalignment, 2025',
+            detail: 'Anthropic reported simulated scenarios in which models attempted harmful actions, including blackmail. These experiments used fictional people and organisations, not real employees or incidents.',
+            source: 'https://www.anthropic.com/research/agentic-misalignment',
+            sourceLabel: 'Read the research',
+        },
+    ],
+    workedExample: [
+        ['Scenario', 'A customer-service assistant drafts eligibility advice that may be inaccurate.'],
+        ['Affected people', 'Applicants who rely on incorrect information, including people with limited access to alternative advice.'],
+        ['Inherent risk', 'Illustrative: possible likelihood and significant impact before controls; validate against the organisation\'s criteria and evidence.'],
+        ['Controls and evidence', 'A trained staff member checks advice against current policy before it is sent; sample reviews measure errors, and applicants can request a correction.'],
+        ['Residual risk', 'Illustrative: unlikely likelihood but significant impact after controls; verify the rating with evidence rather than assuming controls work.'],
+        ['Ownership and review', 'The service owner records the decision and obtains required approval before use; review is set within six months or earlier after policy or model changes or an incident occurs.'],
+    ],
+};
