@@ -80,7 +80,7 @@ Node.js 22.13 or newer (22.x), or Node.js 24 or newer, is required.
 
 ### Clone the repository:
  
-### `git clone https://github.com/AndyArch11/sc3-AIRisk.git`
+### `git clone https://github.com/SC3-Consulting/sc3-AIRisk.git`
 
 change to the project directory
 ### `cd sc3-airisk`
@@ -133,8 +133,9 @@ The CSS lint configuration retains legacy colour and media-query syntax for brow
 ### `npm run build`
 
 Builds the app for production to the `dist` folder using Vite.\
-It correctly bundles React in production mode and optimises the build for the best performance.
-The build process bundles the deployment package into separate chunks for faster downloads. The Excel bundle is lazy loaded at the time of requesting an Excel extract.
+It bundles React in production mode and optimises the build for the best performance.
+The build process bundles the deployment package into separate chunks for faster downloads. 
+The Excel bundle is lazy loaded at the time of requesting an Excel extract.
 The build fails if test modules or test files are included in the production output.
 
 The build copies `public/llms.txt` and `public/.well-known/security.txt` into
